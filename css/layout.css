@@ -601,13 +601,43 @@ main {
   font-size: 1.4rem;
   line-height: 1;
   cursor: pointer;
-  transition: border-color var(--transition-fast), background var(--transition-fast);
+  transition: border-color var(--transition-fast), background var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .post-toc-drawer__close:hover,
 .post-toc-drawer__close:focus-visible {
   border-color: color-mix(in srgb, var(--border-color) 24%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
   outline: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .post-toc-toggle:hover {
+    transform: translateY(-1px);
+  }
+
+  .post-toc-drawer__close:hover {
+    transform: rotate(4deg);
+  }
+}
+
+@media (hover: none) {
+  .post-toc-toggle:hover {
+    background: color-mix(in srgb, var(--bg-color) 76%, transparent);
+    border-color: color-mix(in srgb, var(--border-color) 22%, transparent);
+    transform: none;
+  }
+
+  .post-toc-toggle:hover .post-toc-toggle__lines span {
+    opacity: 0.72;
+  }
+
+  .post-toc-drawer__close:hover {
+    background: transparent;
+    border-color: transparent;
+    transform: none;
+  }
 }
 
 .post-toc-drawer__nav {

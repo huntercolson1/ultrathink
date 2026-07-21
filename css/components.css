@@ -1068,6 +1068,7 @@
   line-height: 1.12;
   margin: 0;
   letter-spacing: 0;
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
 }
 
 .listing-entry__summary {
@@ -1105,6 +1106,7 @@
   gap: var(--space-sm);
   font-size: 0.86rem;
   text-decoration: none;
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
 }
 
 .about-page__link svg {
@@ -1554,6 +1556,8 @@
   text-transform: uppercase;
   color: var(--text-secondary);
   list-style: none;
+  transition: background-color var(--transition-fast), color var(--transition-fast),
+    padding-inline var(--transition-fast);
 }
 
 .blog-tags__toggle::-webkit-details-marker {
@@ -1681,6 +1685,102 @@
   letter-spacing: 0.08em;
   color: var(--text-secondary);
   margin: 0;
+}
+
+/* Pointer interaction polish
+ * Keep hover feedback expressive on mouse/trackpad devices without creating
+ * sticky hover states or layout movement on touch screens. */
+@media (hover: hover) and (pointer: fine) {
+  .c-header__brand:hover .c-header__brand-text,
+  .c-header__brand:focus-visible .c-header__brand-text {
+    opacity: 0.72;
+  }
+
+  .c-header__brand-text {
+    transition: opacity var(--transition-fast);
+  }
+
+  .c-nav__link:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.35em;
+  }
+
+  .c-nav__toggle:hover,
+  .c-theme-toggle:hover,
+  .c-drawer__close:hover {
+    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+    opacity: 1;
+  }
+
+  .c-btn:hover,
+  .c-btn:focus-visible {
+    opacity: 0.72;
+    transform: translateX(3px);
+  }
+
+  .listing-entry__link:hover .listing-entry__title,
+  .listing-entry__link:focus-visible .listing-entry__title {
+    opacity: 0.7;
+    transform: translateX(3px);
+  }
+
+  .about-page__link:hover,
+  .about-page__link:focus-visible {
+    opacity: 0.7;
+    transform: translateX(2px);
+  }
+
+  .blog-tags__toggle:hover {
+    background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+    color: var(--text-primary);
+    padding-inline: 0.35rem;
+  }
+
+  .tag-pill:not(:disabled):hover,
+  .c-chip:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+
+  .blog-tag-link:hover {
+    text-underline-offset: 0.3em;
+  }
+}
+
+@media (hover: none) {
+  .c-nav__toggle:hover,
+  .c-theme-toggle:hover,
+  .c-drawer__close:hover,
+  .c-btn:hover {
+    background: transparent;
+    opacity: 1;
+    transform: none;
+  }
+
+  .c-drawer__link:hover {
+    padding-inline: 0;
+  }
+
+  .c-drawer__link:hover::after {
+    opacity: 0;
+    transform: translateX(-0.35rem);
+  }
+
+  .c-drawer__link[aria-current='page']:hover::after {
+    opacity: 0.72;
+    transform: translateX(0);
+  }
+
+  .tag-pill:not(.is-active):hover {
+    background: transparent;
+    color: var(--text-primary);
+  }
+
+  .c-chip:hover {
+    background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+    border-color: color-mix(in srgb, var(--border-color) 25%, transparent);
+    transform: none;
+  }
 }
 
 /* Drawer Link Stagger */
