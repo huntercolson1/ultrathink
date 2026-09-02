@@ -17,6 +17,17 @@
   background: var(--bg-color);
 }
 
+@media (width >600px) {
+  .main-shell:has(.home-lab) > .pin-nav::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: clamp(1.5rem, 2.4vw, 2.25rem);
+    background: linear-gradient(to bottom, var(--bg-color), transparent);
+    pointer-events: none;
+  }
+}
+
 .skip-link {
   position: absolute;
   top: 0;
@@ -409,6 +420,32 @@
   transform: translateX(0);
 }
 
+.c-btn.c-btn--solid {
+  min-height: 42px;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--text-primary);
+  background: var(--text-primary);
+  color: var(--bg-color);
+  transition:
+    opacity var(--transition-fast),
+    transform var(--transition-fast),
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.c-btn.c-btn--solid:hover,
+.c-btn.c-btn--solid:focus-visible {
+  background: var(--text-primary);
+  color: var(--bg-color);
+  opacity: 0.82;
+  transform: translateY(-1px);
+}
+
+.c-btn.c-btn--solid:active {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 .c-social-link {
   display: inline-flex;
   align-items: center;
@@ -667,8 +704,6 @@
 .home-lab {
   --home-cursor-x: 54%;
   --home-cursor-y: 38%;
-  --home-field-x: 0px;
-  --home-field-y: 0px;
 
   position: relative;
   overflow: visible;
@@ -747,7 +782,10 @@
 }
 
 .home-graph {
-  --home-canvas-bleed: clamp(26rem, 58vw, 46rem);
+  /* Keep the field expansive without allocating equally large offscreen gutters. */
+  --home-canvas-bleed: 6rem;
+  --home-canvas-bleed-x: clamp(6rem, calc(75vw - 20rem), 40rem);
+  --home-canvas-bleed-y: clamp(6rem, calc(50vw - 12rem), 28rem);
 
   position: absolute;
   z-index: 1;
@@ -757,14 +795,10 @@
   min-height: clamp(360px, 31vw, 470px);
   transform: translateY(-48%);
   cursor: crosshair;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   user-select: none;
   isolation: isolate;
   overflow: visible;
-}
-
-.home-graph.is-influencing {
-  touch-action: none;
 }
 
 [data-theme="dark"] .home-graph {
@@ -778,7 +812,7 @@
     calc(-1 * var(--home-canvas-bleed-x, var(--home-canvas-bleed)));
   width: calc(100% + (2 * var(--home-canvas-bleed-x, var(--home-canvas-bleed))));
   height: calc(100% + (2 * var(--home-canvas-bleed-y, var(--home-canvas-bleed))));
-  touch-action: none;
+  touch-action: pan-y pinch-zoom;
 }
 
 .home-graph--fallback .home-graph__canvas {
@@ -945,11 +979,12 @@
 }
 
 .construct-hero__title-static {
-  transition: opacity 120ms ease;
+  visibility: visible;
 }
 
 .construct-hero__title.is-scrambling .construct-hero__title-static {
   opacity: 0;
+  visibility: hidden;
 }
 
 .construct-hero__title-overlay {
@@ -959,15 +994,12 @@
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   opacity: 0;
-  transition: opacity 160ms ease;
+  visibility: hidden;
 }
 
 .construct-hero__title-overlay.is-active {
   opacity: 1;
-}
-
-.construct-hero__title-overlay.is-complete {
-  opacity: 0;
+  visibility: visible;
 }
 
 @keyframes terminal-caret {
@@ -1188,19 +1220,18 @@
     position: relative;
     inset: auto;
     z-index: 1;
-    width: min(100%, 560px);
-    min-height: 400px;
+    width: min(100%, clamp(27.5rem, calc(18.5rem + 24vw), 35rem));
+    min-height: clamp(20rem, calc(14rem + 16vw), 25rem);
     place-self: center;
     transform: none;
+  }
+
+  .home-graph__canvas {
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 76%, transparent 100%);
   }
 }
 
 @media (width <=900px) {
-  .home-graph {
-    width: min(100%, 520px);
-    min-height: 380px;
-  }
-
   .blog-filter {
     position: static;
     gap: var(--space-lg);
@@ -1238,15 +1269,7 @@
   }
 
   .home-graph {
-    --home-canvas-bleed: clamp(6rem, 24vw, 8rem);
-
-    width: min(100%, 440px);
-    min-height: 320px;
     border-radius: 1px;
-  }
-
-  .home-graph__canvas {
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 76%, transparent 100%);
   }
 
   .home-feed-list__link {

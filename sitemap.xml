@@ -21,5 +21,14 @@ layout: null
     <priority>0.6</priority>
   </url>
   {% endfor %}
+  {% for tutorial in site.tutorials %}
+    {% unless tutorial.published == false %}
+  <url>
+    <loc>{{ site.url }}{{ site.baseurl }}{{ tutorial.url }}</loc>
+    <lastmod>{{ tutorial.date | date: '%Y-%m-%d' }}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+    {% endunless %}
+  {% endfor %}
 </urlset>
-

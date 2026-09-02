@@ -36,16 +36,28 @@ defaults:
 
 exclude:
   - .bundle
+  - .ruby-version
+  - Gemfile
+  - Gemfile.lock
   - node_modules
   - package.json
   - package-lock.json
   - README.md
+  - eslint.config.js
+  - stylelint.config.cjs
+  - skills-lock.json
+  - jekyll.log
   - tools
+  - tests
   - reports
   - vendor
   - research-scratchpads
   - shadcn-preview
   - tmp
+  - "main-cleanup-*.png"
+  - "output-*.png"
+  - pixel-grid-mobile.png
+  - "ultrathink-*.png"
 
 plugins:
   - jekyll-feed

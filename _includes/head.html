@@ -87,6 +87,7 @@
 <link rel="stylesheet" href="{{ '/css/utilities.css' | relative_url }}?v={{ asset_version }}">
 <link rel="alternate" type="application/rss+xml" title="{{ site.title }}" href="{{ '/feed.xml' | relative_url }}">
 
+{% if page.layout == "post" or page.math %}
 <!-- MathJax for LaTeX math rendering -->
 <script>
   MathJax = {
@@ -102,3 +103,4 @@
   };
 </script>
 <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+{% endif %}

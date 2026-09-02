@@ -10,6 +10,7 @@ export const initNav = (header) => {
   let releaseFocus = () => {};
 
   const openDrawer = () => {
+    drawer.removeAttribute('inert');
     drawer.classList.add('is-active');
     toggle.classList.add('is-active');
     toggle.setAttribute('aria-expanded', 'true');
@@ -23,11 +24,12 @@ export const initNav = (header) => {
     drawer.classList.remove('is-active');
     toggle.classList.remove('is-active');
     toggle.setAttribute('aria-expanded', 'false');
-    drawer.setAttribute('aria-hidden', 'true');
     lockScroll(false);
     releaseFocus();
     releaseFocus = () => {};
     toggle.focus({ preventScroll: true });
+    drawer.setAttribute('aria-hidden', 'true');
+    drawer.setAttribute('inert', '');
   };
 
   toggle.addEventListener('click', () => {
@@ -992,6 +994,25 @@ export const initPostEnhancements = () => {
 
   // ───── Scroll spy + reading progress ─────
   const allLinks = list ? Array.from(list.querySelectorAll('a[data-toc-link]')) : [];
+  const narrowTocViewport = window.matchMedia('(width <= 720px)');
+  let lastToggleScrollY = Math.max(window.scrollY, 0);
+
+  const syncTocToggleVisibility = () => {
+    if (!toggle) return;
+
+    const currentY = Math.max(window.scrollY, 0);
+    const movedDown = currentY > lastToggleScrollY + 4;
+    const movedUp = currentY < lastToggleScrollY - 4;
+    const drawerOpen = drawer?.hasAttribute('data-toc-open');
+
+    if (!narrowTocViewport.matches || currentY <= 120 || movedUp || document.activeElement === toggle) {
+      toggle.classList.remove('is-reading-hidden');
+    } else if (movedDown && !drawerOpen) {
+      toggle.classList.add('is-reading-hidden');
+    }
+
+    lastToggleScrollY = currentY;
+  };
 
   const setActiveLink = (id) => {
     allLinks.forEach((link) => {
@@ -1050,6 +1071,7 @@ export const initPostEnhancements = () => {
       frame = null;
       syncActiveHeading();
       updateProgress();
+      syncTocToggleVisibility();
     });
   };
 
@@ -1058,6 +1080,7 @@ export const initPostEnhancements = () => {
   window.addEventListener('hashchange', queueSync);
   syncActiveHeading();
   updateProgress();
+  syncTocToggleVisibility();
 
   // ───── Drawer open/close (universal) ─────
   if (!drawer || !toggle) return;
@@ -1076,7 +1099,6 @@ export const initPostEnhancements = () => {
     lockScroll(true);
     if (panel) {
       releaseFocus = trapFocus(panel);
-      panel.focus({ preventScroll: true });
     }
   };
 
@@ -1085,6 +1107,7 @@ export const initPostEnhancements = () => {
     drawer.removeAttribute('data-toc-open');
     toggle.setAttribute('aria-expanded', 'false');
     toggle.classList.remove('is-hidden');
+    toggle.classList.remove('is-reading-hidden');
     lockScroll(false);
     releaseFocus();
     releaseFocus = () => {};

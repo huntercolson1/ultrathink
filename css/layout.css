@@ -179,6 +179,56 @@ main {
   border-collapse: collapse;
 }
 
+.tutorial-download {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-lg);
+  margin: var(--space-lg) 0;
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--text-primary);
+}
+
+.tutorial-download__copy {
+  display: flex;
+  flex: 1 1 18rem;
+  min-width: 0;
+  max-width: 100%;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.tutorial-download__eyebrow {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.tutorial-download__filename {
+  max-width: 100%;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tutorial-download__description {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.tutorial-download__action {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
 .post-figure-card {
   margin: var(--space-lg) 0;
   padding: var(--space-md) var(--space-lg);
@@ -500,7 +550,11 @@ main {
 .post-toc-toggle:focus-visible {
   background: color-mix(in srgb, var(--bg-color) 92%, transparent);
   border-color: color-mix(in srgb, var(--border-color) 38%, transparent);
-  outline: none;
+}
+
+.post-toc-toggle:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 3px;
 }
 
 .post-toc-toggle:hover .post-toc-toggle__lines span,
@@ -518,10 +572,17 @@ main {
   transform: translateY(-6px);
 }
 
+.post-toc-toggle.is-reading-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(calc(100% + 32px));
+  visibility: hidden;
+}
+
 @media (width <=720px) {
   .post-toc-toggle {
-    bottom: clamp(16px, 4vw, 22px);
-    right: clamp(14px, 4vw, 20px);
+    bottom: calc(clamp(16px, 4vw, 22px) + env(safe-area-inset-bottom, 0px));
+    right: calc(clamp(14px, 4vw, 20px) + env(safe-area-inset-right, 0px));
     width: 44px;
     height: 44px;
   }
@@ -591,8 +652,8 @@ main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 1px solid transparent;
   background: transparent;
@@ -609,7 +670,11 @@ main {
 .post-toc-drawer__close:focus-visible {
   border-color: color-mix(in srgb, var(--border-color) 24%, transparent);
   background: color-mix(in srgb, var(--text-primary) 5%, transparent);
-  outline: none;
+}
+
+.post-toc-drawer__close:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 3px;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -693,7 +758,13 @@ main {
 .post-toc__item a:hover,
 .post-toc__item a:focus-visible {
   color: var(--text-primary);
-  outline: none;
+}
+
+.post-toc__item a:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: -2px;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 
 .post-toc__item a[aria-current='true'] {
@@ -888,6 +959,26 @@ footer {
     min-width: min(36rem, 100%);
     table-layout: fixed;
     white-space: normal;
+  }
+
+  .post-content table:not(.post-data-table) {
+    white-space: normal;
+  }
+
+  .post-content table:not(.post-data-table) th:not(:last-child),
+  .post-content table:not(.post-data-table) td:not(:last-child) {
+    white-space: nowrap;
+  }
+
+  .post-content table:not(.post-data-table) th:last-child,
+  .post-content table:not(.post-data-table) td:last-child {
+    min-width: min(18rem, 76vw);
+    white-space: normal;
+  }
+
+  .tutorial-download {
+    gap: var(--space-md);
+    padding: var(--space-md);
   }
 
   .post-scale-grid {

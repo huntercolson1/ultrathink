@@ -8,9 +8,15 @@
 
     <nav class="c-nav" aria-label="Primary navigation">
       <ul class="c-nav__list u-text-mono">
+        {% assign current_nav_url = page.url | default: '/' %}
+        {% if page.collection == 'posts' %}
+          {% assign current_nav_url = '/blog/' %}
+        {% elsif page.collection == 'tutorials' %}
+          {% assign current_nav_url = '/tutorials/' %}
+        {% endif %}
         {% for item in site.data.nav %}
         <li>
-          <a class="c-nav__link" href="{{ item.url | relative_url }}">{{ item.title }}</a>
+          <a class="c-nav__link" href="{{ item.url | relative_url }}"{% if current_nav_url == item.url %} aria-current="page"{% endif %}>{{ item.title }}</a>
         </li>
         {% unless forloop.last %}
         <li class="c-nav__separator" aria-hidden="true">/</li>

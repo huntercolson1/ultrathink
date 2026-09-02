@@ -1,13 +1,13 @@
-import { initComponents } from './components.js';
+import { initComponents } from './components.js?v=quality-20260902a';
 import { initBlogTags } from './blog-tags.js';
-import { initHeroScramble } from './hero-scramble.js?v=design-20260516b';
-import { initHomeLab } from './home-lab.js?v=particle-field-20260613o';
+import { initHeroScramble } from './hero-scramble.js?v=quality-20260902a';
+import { initHomeLab } from './home-lab.js?v=quality-20260902a';
 import {
   initBlogSort,
   initPostEnhancements,
   initScrollBehavior,
   initThemeToggle
-} from './ui.js?v=toc-mobile-20260528b';
+} from './ui.js?v=quality-20260902a';
 
 const THEME_STORAGE_KEY = 'ultrathink-theme';
 

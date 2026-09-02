@@ -1,5 +1,5 @@
 import { qs } from './utils.js';
-import { initNav, initScrollHeader } from './ui.js';
+import { initNav, initScrollHeader } from './ui.js?v=quality-20260902a';
 
 const registry = {
   nav: initNav,

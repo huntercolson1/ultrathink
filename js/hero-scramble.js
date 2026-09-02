@@ -1,6 +1,6 @@
 const HERO_SCRAMBLE_CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 const HERO_SCRAMBLE_DURATION_MS = 1000;
-const HERO_SCRAMBLE_FADE_MS = 160;
+const HERO_SCRAMBLE_HANDOFF_MS = 160;
 const HERO_SCRAMBLE_STAGGER_MS = 32;
 const HERO_SCRAMBLE_TICK_MS = 55;
 
@@ -56,11 +56,19 @@ export const initHeroScramble = () => {
 
   let startTime = null;
   let frameId = null;
+  let completionTimer = null;
 
   const runScramble = () => {
-    if (frameId) window.cancelAnimationFrame(frameId);
+    if (frameId !== null) {
+      window.cancelAnimationFrame(frameId);
+      frameId = null;
+    }
+    if (completionTimer !== null) {
+      window.clearTimeout(completionTimer);
+      completionTimer = null;
+    }
+
     startTime = null;
-    overlay.classList.remove('is-complete');
     overlay.classList.add('is-active');
     title.classList.add('is-scrambling');
     overlay.textContent = buildScrambleFrame(finalText, 0);
@@ -74,10 +82,12 @@ export const initHeroScramble = () => {
 
     if (elapsed >= HERO_SCRAMBLE_DURATION_MS + finalText.length * HERO_SCRAMBLE_STAGGER_MS) {
       overlay.textContent = finalText;
-      window.setTimeout(() => {
-        overlay.classList.add('is-complete');
+      completionTimer = window.setTimeout(() => {
+        completionTimer = null;
+        overlay.classList.remove('is-active');
         title.classList.remove('is-scrambling');
-      }, HERO_SCRAMBLE_FADE_MS);
+        overlay.textContent = '';
+      }, HERO_SCRAMBLE_HANDOFF_MS);
       frameId = null;
       return;
     }
@@ -93,5 +103,5 @@ export const initHeroScramble = () => {
     title.addEventListener('click', runScramble);
   }
 
-  window.requestAnimationFrame(runScramble);
+  runScramble();
 };

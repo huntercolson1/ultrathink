@@ -1,4 +1,4 @@
-<div class="c-drawer" data-nav-drawer id="nav-drawer" aria-hidden="true">
+<div class="c-drawer" data-nav-drawer id="nav-drawer" aria-hidden="true" inert>
   <div
     class="c-drawer__panel"
     role="dialog"
@@ -16,19 +16,19 @@
     </div>
     <nav class="c-drawer__nav" aria-label="Mobile primary" id="nav-drawer-title">
       <ul class="c-drawer__list">
-        {% assign current = page.url | default: '/' %}
+        {% assign current_nav_url = page.url | default: '/' %}
+        {% if page.collection == 'posts' %}
+          {% assign current_nav_url = '/blog/' %}
+        {% elsif page.collection == 'tutorials' %}
+          {% assign current_nav_url = '/tutorials/' %}
+        {% endif %}
         {% for item in site.data.nav %}
           {% assign item_url = item.url | relative_url %}
-          {% assign is_current = current == item.url %}
-          {% if item.url == '/blog/' and current contains '/blog/' %}
-            {% assign is_current = true %}
-          {% endif %}
           <li class="c-drawer__item">
-            <a class="c-drawer__link" href="{{ item_url }}"{% if is_current %} aria-current="page"{% endif %}>{{ item.title }}</a>
+            <a class="c-drawer__link" href="{{ item_url }}"{% if current_nav_url == item.url %} aria-current="page"{% endif %}>{{ item.title }}</a>
           </li>
         {% endfor %}
       </ul>
     </nav>
   </div>
 </div>
-

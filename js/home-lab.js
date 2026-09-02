@@ -1,9 +1,10 @@
 const PARTICLE_COUNT = 68000;
 const MOBILE_PARTICLE_COUNT = 30000;
 const LOOP_SECONDS = 14.5;
-const DRAG_THRESHOLD = 6;
-const MAX_PULL_X = 28;
-const MAX_PULL_Y = 10;
+const MOBILE_LAYOUT_WIDTH = 600;
+const FULL_PARTICLE_WIDTH = 1100;
+const MAX_CANVAS_PIXELS = 8000000;
+const MAX_DEVICE_PIXEL_RATIO = 2;
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 const fract = (value) => value - Math.floor(value);
@@ -12,9 +13,18 @@ const smoothstep = (edge0, edge1, value) => {
   return t * t * (3 - 2 * t);
 };
 
-const setRowPosition = (row, x, y) => {
-  row.style.setProperty('--row-x', `${x.toFixed(2)}px`);
-  row.style.setProperty('--row-y', `${y.toFixed(2)}px`);
+const getParticleCount = (prefersReducedMotion) => {
+  if (prefersReducedMotion) return 12000;
+
+  const widthProgress = clamp(
+    (window.innerWidth - MOBILE_LAYOUT_WIDTH) / (FULL_PARTICLE_WIDTH - MOBILE_LAYOUT_WIDTH),
+    0,
+    1
+  );
+  const densityProgress = smoothstep(0, 1, widthProgress);
+  return Math.round(
+    MOBILE_PARTICLE_COUNT + (PARTICLE_COUNT - MOBILE_PARTICLE_COUNT) * densityProgress
+  );
 };
 
 const hash = (value) => fract(Math.sin(value * 127.1) * 43758.5453123);
@@ -386,9 +396,7 @@ const initParticleGraph = async (graph, prefersReducedMotion) => {
   }
 
   const program = createProgram(gl, vertexShader, fragmentShader);
-  const particleCount = prefersReducedMotion
-    ? 12000
-    : (window.matchMedia?.('(width <= 600px)').matches ? MOBILE_PARTICLE_COUNT : PARTICLE_COUNT);
+  const particleCount = getParticleCount(prefersReducedMotion);
   const data = await makeParticleData(particleCount);
   const buffers = [
     bindAttribute(gl, program, 'aBase', data.base, 3),
@@ -429,12 +437,27 @@ const initParticleGraph = async (graph, prefersReducedMotion) => {
   let frameId = null;
   let start = performance.now();
   let lastTheme = '';
+  let ink = getInkColor(graph);
+  let renderPixelRatio = 1;
+  let fieldScaleX = 1;
+  let fieldScaleY = 1;
+  let layoutDirty = true;
+  let isInViewport = true;
+  let isDocumentVisible = document.visibilityState !== 'hidden';
 
   const resize = () => {
-    const rect = canvas.getBoundingClientRect();
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-    const nextWidth = Math.max(Math.floor(rect.width * pixelRatio), 1);
-    const nextHeight = Math.max(Math.floor(rect.height * pixelRatio), 1);
+    const canvasRect = canvas.getBoundingClientRect();
+    const graphRect = graph.getBoundingClientRect();
+    const cssPixelArea = Math.max(canvasRect.width * canvasRect.height, 1);
+    const devicePixelRatio = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO);
+    const pixelBudgetRatio = Math.sqrt(MAX_CANVAS_PIXELS / cssPixelArea);
+    renderPixelRatio = Math.max(0.75, Math.min(devicePixelRatio, pixelBudgetRatio));
+
+    const nextWidth = Math.max(Math.floor(canvasRect.width * renderPixelRatio), 1);
+    const nextHeight = Math.max(Math.floor(canvasRect.height * renderPixelRatio), 1);
+    fieldScaleX = graphRect.width / Math.max(canvasRect.width, 1);
+    fieldScaleY = graphRect.height / Math.max(canvasRect.height, 1);
+    layoutDirty = false;
 
     if (canvas.width !== nextWidth || canvas.height !== nextHeight) {
       canvas.width = nextWidth;
@@ -470,7 +493,8 @@ const initParticleGraph = async (graph, prefersReducedMotion) => {
 
   const render = (now) => {
     frameId = null;
-    resize();
+    if (!isInViewport || !isDocumentVisible) return;
+    if (layoutDirty) resize();
 
     pointer.active += (pointer.targetActive - pointer.active) * 0.08;
     pointer.x += (pointer.targetX - pointer.x) * 0.12;
@@ -480,8 +504,13 @@ const initParticleGraph = async (graph, prefersReducedMotion) => {
 
     const elapsed = (now - start) / 1000;
     const themeKey = document.documentElement.dataset.theme || 'light';
-    const ink = getInkColor(graph);
     const phase = getPhaseWeights(elapsed);
+
+    if (themeKey !== lastTheme) {
+      lastTheme = themeKey;
+      ink = getInkColor(graph);
+      graph.dataset.particleTheme = themeKey;
+    }
 
     gl.useProgram(program);
     gl.enable(gl.BLEND);
@@ -491,17 +520,9 @@ const initParticleGraph = async (graph, prefersReducedMotion) => {
     gl.clear(gl.COLOR_BUFFER_BIT);
 
     gl.uniform1f(uniforms.loopTheta, phase.theta);
-    gl.uniform1f(uniforms.pixelRatio, Math.min(window.devicePixelRatio || 1, 2));
+    gl.uniform1f(uniforms.pixelRatio, renderPixelRatio);
     gl.uniform1f(uniforms.aspect, canvas.width / Math.max(canvas.height, 1));
-    {
-      const graphRect = graph.getBoundingClientRect();
-      const canvasRect = canvas.getBoundingClientRect();
-      gl.uniform2f(
-        uniforms.fieldScale,
-        graphRect.width / Math.max(canvasRect.width, 1),
-        graphRect.height / Math.max(canvasRect.height, 1)
-      );
-    }
+    gl.uniform2f(uniforms.fieldScale, fieldScaleX, fieldScaleY);
     gl.uniform1f(uniforms.pointerActive, pointer.active);
     gl.uniform2f(uniforms.pointer, pointer.x, pointer.y);
     gl.uniform1f(uniforms.logoWeight, phase.logo);
@@ -513,20 +534,28 @@ const initParticleGraph = async (graph, prefersReducedMotion) => {
     gl.uniform1f(uniforms.darkTheme, themeKey === 'dark' ? 1 : 0);
     gl.uniform3f(uniforms.ink, ink[0], ink[1], ink[2]);
 
-    if (themeKey !== lastTheme) {
-      lastTheme = themeKey;
-      graph.dataset.particleTheme = themeKey;
-    }
-
     gl.drawArrays(gl.POINTS, 0, data.seed.length);
 
-    if (!prefersReducedMotion || pointer.active > 0.01) {
+    if ((!prefersReducedMotion || pointer.active > 0.01) && isInViewport && isDocumentVisible) {
       frameId = window.requestAnimationFrame(render);
     }
   };
 
   const schedule = () => {
-    if (frameId == null) frameId = window.requestAnimationFrame(render);
+    if (frameId == null && isInViewport && isDocumentVisible) {
+      frameId = window.requestAnimationFrame(render);
+    }
+  };
+
+  const cancelScheduledFrame = () => {
+    if (frameId == null) return;
+    window.cancelAnimationFrame(frameId);
+    frameId = null;
+  };
+
+  const markLayoutDirty = () => {
+    layoutDirty = true;
+    schedule();
   };
 
   const updatePointer = (event) => {
@@ -543,30 +572,58 @@ const initParticleGraph = async (graph, prefersReducedMotion) => {
     pointer.targetActive = 1;
     graph.style.setProperty('--home-cursor-x', `${cssX.toFixed(2)}%`);
     graph.style.setProperty('--home-cursor-y', `${cssY.toFixed(2)}%`);
-    graph.classList.add('is-influencing');
     schedule();
   };
 
-  graph.addEventListener('pointermove', updatePointer);
-  graph.addEventListener('pointerenter', updatePointer);
-  graph.addEventListener('pointerleave', () => {
+  const resetPointer = () => {
     pointer.targetActive = 0;
     pointer.targetTiltX = 0;
     pointer.targetTiltY = 0;
-    graph.classList.remove('is-influencing');
     schedule();
-  });
+  };
 
-  window.addEventListener('resize', schedule);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      start = performance.now() - performance.now() % 1000;
-      schedule();
+  const handleVisibilityChange = () => {
+    isDocumentVisible = document.visibilityState !== 'hidden';
+    if (!isDocumentVisible) {
+      cancelScheduledFrame();
+      return;
     }
-  });
+
+    start = performance.now() - performance.now() % 1000;
+    markLayoutDirty();
+  };
+
+  const resizeObserver = typeof window.ResizeObserver === 'function'
+    ? new window.ResizeObserver(markLayoutDirty)
+    : null;
+  const visibilityObserver = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver(([entry]) => {
+      isInViewport = entry?.isIntersecting ?? true;
+      if (isInViewport) {
+        markLayoutDirty();
+      } else {
+        cancelScheduledFrame();
+      }
+    }, { rootMargin: '160px 0px' })
+    : null;
+
+  graph.addEventListener('pointermove', updatePointer);
+  graph.addEventListener('pointerenter', updatePointer);
+  graph.addEventListener('pointerleave', resetPointer);
+  window.addEventListener('resize', markLayoutDirty);
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  resizeObserver?.observe(graph);
+  visibilityObserver?.observe(graph);
 
   graph.addEventListener('home-lab:destroy', () => {
-    if (frameId != null) window.cancelAnimationFrame(frameId);
+    cancelScheduledFrame();
+    graph.removeEventListener('pointermove', updatePointer);
+    graph.removeEventListener('pointerenter', updatePointer);
+    graph.removeEventListener('pointerleave', resetPointer);
+    window.removeEventListener('resize', markLayoutDirty);
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
+    resizeObserver?.disconnect();
+    visibilityObserver?.disconnect();
     buffers.forEach((buffer) => gl.deleteBuffer(buffer));
     gl.deleteProgram(program);
   }, { once: true });
@@ -576,42 +633,12 @@ const initParticleGraph = async (graph, prefersReducedMotion) => {
 
 export const initHomeLab = () => {
   const lab = document.querySelector('[data-home-lab]');
-  const feed = document.querySelector('[data-home-feed]');
-  if (!lab || !feed || lab.dataset.homeLabReady === 'true') return;
+  if (!lab || lab.dataset.homeLabReady === 'true') return;
 
   lab.dataset.homeLabReady = 'true';
 
   const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const graph = document.querySelector('[data-home-graph]');
-  const rows = Array.from(feed.querySelectorAll('.listing-entry, .home-feed-list__item'));
-  let activeRow = null;
-  let startX = 0;
-  let startY = 0;
-  let hasDragged = false;
-
-  const resetRow = (row) => {
-    row.classList.remove('is-dragging');
-    row.style.removeProperty('--row-x');
-    row.style.removeProperty('--row-y');
-  };
-
-  const releaseActiveRow = () => {
-    if (!activeRow) return;
-    resetRow(activeRow);
-    activeRow = null;
-  };
-
-  if (!prefersReducedMotion) {
-    lab.addEventListener('pointermove', (event) => {
-      const rect = lab.getBoundingClientRect();
-      const x = ((event.clientX - rect.left) / rect.width) * 100;
-      const y = ((event.clientY - rect.top) / rect.height) * 100;
-      lab.style.setProperty('--home-cursor-x', `${x.toFixed(2)}%`);
-      lab.style.setProperty('--home-cursor-y', `${y.toFixed(2)}%`);
-      lab.style.setProperty('--home-field-x', `${((x - 50) * 0.08).toFixed(2)}px`);
-      lab.style.setProperty('--home-field-y', `${((y - 50) * 0.08).toFixed(2)}px`);
-    });
-  }
+  const graph = lab.querySelector('[data-home-graph]');
 
   if (graph) {
     initParticleGraph(graph, prefersReducedMotion).catch((error) => {
@@ -619,49 +646,4 @@ export const initHomeLab = () => {
       graph.classList.add('home-graph--fallback');
     });
   }
-
-  rows.forEach((row) => {
-    const link = row.querySelector('a');
-    if (!link) return;
-
-    link.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0 || prefersReducedMotion) return;
-      activeRow = row;
-      startX = event.clientX;
-      startY = event.clientY;
-      hasDragged = false;
-      row.classList.add('is-dragging');
-      link.setPointerCapture?.(event.pointerId);
-    });
-
-    link.addEventListener('pointermove', (event) => {
-      if (activeRow !== row || prefersReducedMotion) return;
-      const deltaX = event.clientX - startX;
-      const deltaY = event.clientY - startY;
-
-      if (Math.abs(deltaX) > DRAG_THRESHOLD || Math.abs(deltaY) > DRAG_THRESHOLD) {
-        hasDragged = true;
-      }
-
-      setRowPosition(
-        row,
-        clamp(deltaX * 0.42, -MAX_PULL_X, MAX_PULL_X),
-        clamp(deltaY * 0.3, -MAX_PULL_Y, MAX_PULL_Y)
-      );
-    });
-
-    link.addEventListener('pointerup', (event) => {
-      if (activeRow !== row) return;
-      link.releasePointerCapture?.(event.pointerId);
-      window.setTimeout(releaseActiveRow, 80);
-    });
-
-    link.addEventListener('pointercancel', releaseActiveRow);
-
-    link.addEventListener('click', (event) => {
-      if (!hasDragged) return;
-      event.preventDefault();
-      hasDragged = false;
-    });
-  });
 };

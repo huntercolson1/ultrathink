@@ -29,6 +29,10 @@ permalink: /
       <div class="stack listing-feed" data-home-feed>
         {% assign recent_writing = site.posts | concat: site.tutorials | sort: "date" | reverse %}
         {% for post in recent_writing limit:4 %}
+        {% assign tag_index_url = '/blog/' %}
+        {% if post.collection == 'tutorials' %}
+          {% assign tag_index_url = '/tutorials/' %}
+        {% endif %}
         <article class="stack listing-entry">
           <div class="cluster listing-entry__meta">
             <span class="u-text-mono listing-entry__date">{{ post.date | date: "%Y-%m-%d" }}</span>
@@ -37,7 +41,7 @@ permalink: /
               {% for tag in post.tags limit:2 %}
               {% assign tag_clean = tag | downcase | strip %}
               <a class="u-text-mono blog-tag-link"
-                href="{{ '/blog/' | relative_url }}?tag={{ tag_clean | uri_escape }}">#{{ tag_clean }}</a>
+                href="{{ tag_index_url | relative_url }}?tag={{ tag_clean | uri_escape }}">#{{ tag_clean }}</a>
               {% endfor %}
             </div>
             {% endif %}
