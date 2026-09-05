@@ -171,12 +171,10 @@ main {
   margin-top: 0;
 }
 
-/* Responsive tables: allow horizontal scroll on small screens */
+/* Keep row backgrounds and borders aligned with the full table width. */
 .post-content table:not(.post-data-table) {
-  display: block;
+  display: table;
   width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
   border-collapse: collapse;
 }
 
