@@ -59,25 +59,10 @@ permalink: /tutorials/
         {% endif %}
       </article>
       {% endfor %}
-      <p class="u-text-mono blog-feed__empty listing-empty" data-blog-empty hidden>No tutorials match this tag.</p>
+      <p class="u-text-mono blog-feed__empty listing-empty" data-blog-empty role="status" hidden>No tutorials match this tag.</p>
       {% else %}
       <p class="u-text-mono listing-empty">Tutorials coming soon.</p>
       {% endif %}
     </div>
   </div>
 </section>
-
-<script type="application/json" id="blog-posts-data">
-[
-  {% for tutorial in site.tutorials %}
-  {
-    "title": {{ tutorial.title | jsonify }},
-    "date": "{{ tutorial.date | date: "%Y-%m-%d" }}",
-    "slug": {{ tutorial.slug | default: tutorial.url | jsonify }},
-    "url": {{ tutorial.url | relative_url | jsonify }},
-    "excerpt": {{ tutorial.excerpt | strip_html | strip_newlines | jsonify }},
-    "tags": [{% if tutorial.tags %}{% for tag in tutorial.tags %}{{ tag | downcase | strip | jsonify }}{% unless forloop.last %}, {% endunless %}{% endfor %}{% endif %}]
-  }{% unless forloop.last %},{% endunless %}
-  {% endfor %}
-]
-</script>

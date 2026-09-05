@@ -1,43 +1,13 @@
-import { initComponents } from './components.js?v=quality-20260902a';
-import { initBlogTags } from './blog-tags.js';
-import { initHeroScramble } from './hero-scramble.js?v=quality-20260902a';
-import { initHomeLab } from './home-lab.js?v=quality-20260902a';
+import { initPostEnhancements } from './post.js?v=quality-20260905b';
+import { initBlogTags } from './blog-tags.js?v=quality-20260905b';
+import { initHeroScramble } from './hero-scramble.js?v=quality-20260905b';
+import { initHomeLab } from './home-lab.js?v=quality-20260905b';
 import {
-  initBlogSort,
-  initPostEnhancements,
+  initNav,
+  initScrollHeader,
   initScrollBehavior,
   initThemeToggle
-} from './ui.js?v=quality-20260902a';
-
-const THEME_STORAGE_KEY = 'ultrathink-theme';
-
-const getPreferredTheme = () => {
-  try {
-    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
-    if (savedTheme) return savedTheme;
-  } catch {
-    return 'dark';
-  }
-
-  return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-};
-
-const syncThemeColor = (theme) => {
-  const themeColor = document.querySelector('meta[name="theme-color"]');
-  if (themeColor) {
-    themeColor.setAttribute('content', theme === 'light' ? '#ffffff' : '#0a0a0a');
-  }
-};
-
-// The head include sets the first-paint theme. This keeps runtime state aligned.
-const initTheme = () => {
-  const root = document.documentElement;
-  const theme = getPreferredTheme();
-  root.setAttribute('data-theme', theme);
-  syncThemeColor(theme);
-};
-
-initTheme();
+} from './ui.js?v=quality-20260905b';
 
 const initExternalLinksInMain = () => {
   const main = document.querySelector('main');
@@ -74,12 +44,15 @@ const initExternalLinksInMain = () => {
   });
 };
 
-const boot = async () => {
+const boot = () => {
   try {
-    await initComponents();
+    const header = document.querySelector('.pin-nav');
+    if (header) {
+      initNav(header);
+      initScrollHeader(header);
+    }
     initScrollBehavior();
     initBlogTags();
-    initBlogSort();
     initPostEnhancements();
     initExternalLinksInMain();
     initHeroScramble();
@@ -95,23 +68,8 @@ const boot = async () => {
   }
 };
 
-const ready = () => {
-  try {
-    if (document.fonts && typeof document.fonts.ready === 'object') {
-      document.fonts.ready.then(boot).catch((error) => {
-        console.error('Main.js: Font loading error', error);
-        boot();
-      });
-    } else {
-      boot();
-    }
-  } catch (error) {
-    console.error('Main.js: Error in ready', error);
-  }
-};
-
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', ready);
+  document.addEventListener('DOMContentLoaded', boot, { once: true });
 } else {
-  ready();
+  boot();
 }

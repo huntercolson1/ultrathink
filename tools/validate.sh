@@ -1,11 +1,13 @@
 #!/bin/sh
 
-set -euo pipefail
+set -eu
 
 echo "Running site validation..."
 npm test
 
 echo "Building Jekyll site..."
-bundle exec jekyll build
+npm run build
+npm run lint:html
+npm run check:site
 
 echo "Validation complete."

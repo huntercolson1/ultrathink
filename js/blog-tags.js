@@ -2,17 +2,6 @@ import { buildTagIndex, normalizeTag, normalizeTags } from './utils/tag-utils.js
 
 const TAG_PARAM = 'tag';
 
-const getPostsData = () => {
-  const dataNode = document.getElementById('blog-posts-data');
-  if (!dataNode) return [];
-  try {
-    return JSON.parse(dataNode.textContent || '[]');
-  } catch (error) {
-    console.warn('Blog tags: Failed to parse posts data', error);
-    return [];
-  }
-};
-
 const getSelectedTag = () => {
   const params = new window.URLSearchParams(window.location.search);
   return normalizeTag(params.get(TAG_PARAM));
@@ -25,7 +14,7 @@ const updateUrl = (tag) => {
   } else {
     url.searchParams.delete(TAG_PARAM);
   }
-  window.history.pushState({}, '', url);
+  if (url.href !== window.location.href) window.history.pushState({}, '', url);
 };
 
 const sortTags = (entries, mode) => {
@@ -37,18 +26,6 @@ const sortTags = (entries, mode) => {
     if (countDiff !== 0) return countDiff;
     return a[0].localeCompare(b[0]);
   });
-};
-
-const normalizePostPath = (urlValue) => {
-  if (!urlValue) return '';
-  try {
-    const parsed = new window.URL(urlValue, window.location.origin);
-    const pathname = parsed.pathname || '';
-    if (!pathname) return '';
-    return pathname.replace(/\/+$/, '') || '/';
-  } catch {
-    return '';
-  }
 };
 
 export const initBlogTags = () => {
@@ -66,35 +43,11 @@ export const initBlogTags = () => {
   const emptyMessage = feed.querySelector('[data-blog-empty]');
 
   const postNodes = Array.from(feed.querySelectorAll('[data-blog-post]'));
-  const postsData = getPostsData();
-  const postsByPath = new Map();
-  postsData.forEach((post) => {
-    const path = normalizePostPath(post.url || post.slug || '');
-    if (path) {
-      postsByPath.set(path, post);
-    }
-  });
-
-  const postItems = postNodes.map((node) => {
-    const href =
-      node.querySelector('a[href]')?.getAttribute('href') ||
-      node.querySelector('a[href]')?.href ||
-      '';
-    const matchedPost = postsByPath.get(normalizePostPath(href));
-    const domTags = normalizeTags((node.dataset.tags || '').split('|'));
-    const tags = domTags.length ? domTags : normalizeTags(matchedPost?.tags || []);
-    const publishedRaw = node.dataset.published || matchedPost?.date || '';
-    const publishedAt = Number(new Date(publishedRaw));
-    const title = node.querySelector('h2, h3, h4')?.textContent?.trim() || '';
-    return {
-      node,
-      tags,
-      title,
-      date: publishedRaw,
-      url: href,
-      publishedAt: Number.isFinite(publishedAt) ? publishedAt : 0
-    };
-  });
+  const postItems = postNodes.map((node) => ({
+    node,
+    tags: normalizeTags((node.dataset.tags || '').split('|')),
+    publishedAt: Date.parse(node.dataset.published) || 0
+  }));
 
   const tagIndex = buildTagIndex(postItems);
 
@@ -140,7 +93,7 @@ export const initBlogTags = () => {
 
     const visibleCount = visibleItems.length;
 
-    renderSummary(visibleCount, postItems.length);
+    renderSummary();
     updateEmptyState(visibleCount);
     updateTagButtons();
     if (clearButton) {
@@ -183,7 +136,12 @@ export const initBlogTags = () => {
       button.className = 'tag-pill';
       button.dataset.tag = tag;
       button.setAttribute('aria-label', `Filter posts by tag ${tag} (${data.count})`);
-      button.innerHTML = `<span>#${tag}</span><span class="tag-pill__count">${data.count}</span>`;
+      const label = document.createElement('span');
+      label.textContent = `#${tag}`;
+      const count = document.createElement('span');
+      count.className = 'tag-pill__count';
+      count.textContent = data.count;
+      button.append(label, count);
       item.appendChild(button);
       tagList.appendChild(item);
     });

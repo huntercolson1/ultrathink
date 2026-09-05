@@ -607,6 +607,9 @@ const initParticleGraph = async (graph, prefersReducedMotion) => {
     }, { rootMargin: '160px 0px' })
     : null;
 
+  const themeObserver = new window.MutationObserver(() => schedule());
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
   graph.addEventListener('pointermove', updatePointer);
   graph.addEventListener('pointerenter', updatePointer);
   graph.addEventListener('pointerleave', resetPointer);
@@ -622,6 +625,7 @@ const initParticleGraph = async (graph, prefersReducedMotion) => {
     graph.removeEventListener('pointerleave', resetPointer);
     window.removeEventListener('resize', markLayoutDirty);
     document.removeEventListener('visibilitychange', handleVisibilityChange);
+    themeObserver.disconnect();
     resizeObserver?.disconnect();
     visibilityObserver?.disconnect();
     buffers.forEach((buffer) => gl.deleteBuffer(buffer));

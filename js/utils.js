@@ -2,26 +2,6 @@ export const qs = (selector, scope = document) => scope.querySelector(selector);
 export const qsa = (selector, scope = document) =>
   Array.from(scope.querySelectorAll(selector));
 
-/**
- * Get the base URL path for the site (handles GitHub Pages baseurl)
- * @returns {string} Base path (e.g., '' or '/ultrathink')
- */
-export const getBasePath = () => {
-  // Try to get base path from the main.js script tag
-  const script = document.querySelector('script[src*="main.js"]');
-  if (script) {
-    const src = script.getAttribute('src');
-    // Extract everything before /js/main.js
-    const match = src.match(/^(.+)\/js\/main\.js/);
-    if (match) {
-      const basePath = match[1];
-      // Return empty string for root path (/), otherwise return the base path
-      return basePath === '/' ? '' : basePath;
-    }
-  }
-  return '';
-};
-
 export const lockScroll = (shouldLock) => {
   document.documentElement.style.overflow = shouldLock ? 'hidden' : '';
 };
@@ -29,15 +9,25 @@ export const lockScroll = (shouldLock) => {
 export const prefersReducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export const createObserver = (callback, options = {}) =>
-  new IntersectionObserver(callback, options);
-
-export const trapFocus = (container) => {
+export const trapFocus = (container, modal = container) => {
+  // Make background content unavailable to keyboard and assistive technology.
+  const background = [];
+  for (let branch = modal; branch.parentElement; branch = branch.parentElement) {
+    for (const sibling of branch.parentElement.children) {
+      if (sibling !== branch && !sibling.inert && sibling instanceof HTMLElement) {
+        sibling.inert = true;
+        background.push(sibling);
+      }
+    }
+    if (branch.parentElement === document.body) break;
+  }
   const focusableSelectors =
     'a[href], button, textarea, input, select, [tabindex]:not([tabindex="-1"])';
-  const elements = qsa(focusableSelectors, container);
+  const elements = qsa(focusableSelectors, container).filter((el) =>
+    !el.disabled && !el.closest('[hidden], [inert]') && el.getClientRects().length
+  );
   if (!elements.length) {
-    return () => {};
+    return () => background.forEach((el) => { el.inert = false; });
   }
 
   const first = elements[0];
@@ -57,5 +47,8 @@ export const trapFocus = (container) => {
   container.addEventListener('keydown', handleKey);
   first.focus();
 
-  return () => container.removeEventListener('keydown', handleKey);
+  return () => {
+    container.removeEventListener('keydown', handleKey);
+    background.forEach((el) => { el.inert = false; });
+  };
 };

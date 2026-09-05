@@ -5,9 +5,6 @@ layout: default
 {% assign word_count = content | number_of_words %}
 {% assign reading_minutes = word_count | plus: 199 | divided_by: 200 %}
 {% if reading_minutes < 1 %} {% assign reading_minutes=1 %} {% endif %}
-{% assign post_absolute_url = page.url | absolute_url %}
-{% assign share_url_encoded = post_absolute_url | uri_escape %}
-{% assign share_title_encoded = page.title | uri_escape %}
 {% assign is_tutorial_post = false %}
 {% if page.collection == "tutorials" or page.url contains "/tutorials/" %}
   {% assign is_tutorial_post = true %}
@@ -30,7 +27,7 @@ layout: default
       <h1 class="u-text-display post-hero__title">{{ page.title }}</h1>
 
       {% if page.subtitle %}
-        <p class="u-text-mono post-hero__subtitle">> {{ page.subtitle }}</p>
+        <p class="u-text-mono post-hero__subtitle">&gt; {{ page.subtitle }}</p>
       {% endif %}
     </header>
   </div>
@@ -68,7 +65,7 @@ layout: default
   </span>
 </button>
 
-<div class="post-toc-drawer" id="post-toc-drawer" data-toc-drawer hidden role="dialog" aria-modal="true" aria-label="Table of contents">
+<div class="post-toc-drawer" id="post-toc-drawer" data-toc-drawer hidden inert role="dialog" aria-modal="true" aria-label="Table of contents">
   <div class="post-toc-drawer__overlay" data-toc-overlay></div>
   <aside class="post-toc-drawer__panel" tabindex="-1" data-toc-panel>
     <header class="post-toc-drawer__header">

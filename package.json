@@ -4,15 +4,16 @@
   "description": "Ultrathink — monochrome research hub engineered for GitHub Pages.",
   "type": "module",
   "scripts": {
-    "dev": "sass css:css --watch --style=expanded",
-    "build:css": "sass css:css --style=compressed",
+    "dev": "bundle exec jekyll serve --host 127.0.0.1 --port 4000",
     "lint:css": "stylelint \"css/**/*.css\"",
     "lint:js": "eslint \"js/**/*.js\"",
-    "lint:html": "htmlhint \"*.html\" \"pages/**/*.html\"",
+    "lint:html": "htmlhint \"_site/**/*.html\"",
     "test:tags": "node tests/tag-utils.test.js && node tests/tag-index.test.js",
     "prepublish:posts": "node tools/check-posts.mjs",
-    "test": "npm run lint:css && npm run lint:js && npm run test:tags && npm run prepublish:posts",
-    "deploy": "npm run build:css && npm run test && bundle exec jekyll build"
+    "test": "npm run lint:css && npm run lint:js && npm run test:tags && npm run test:ui && npm run prepublish:posts",
+    "build": "bundle exec jekyll build",
+    "test:ui": "node tests/scroll-header.test.js",
+    "check:site": "python3 tools/check-built-site.py"
   },
   "repository": {
     "type": "git",
@@ -29,7 +30,6 @@
     "@eslint/js": "^9.39.1",
     "eslint": "^9.39.1",
     "htmlhint": "^1.7.1",
-    "sass": "^1.93.3",
     "stylelint": "^16.25.0",
     "stylelint-config-standard": "^39.0.1"
   }

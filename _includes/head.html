@@ -14,7 +14,7 @@
     try {
       var savedTheme = window.localStorage.getItem('ultrathink-theme');
       var prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
-      theme = savedTheme || (prefersLight ? 'light' : 'dark');
+      theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : (prefersLight ? 'light' : 'dark');
     } catch (error) {
       theme = 'dark';
     }
