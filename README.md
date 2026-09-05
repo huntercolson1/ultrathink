@@ -9,7 +9,7 @@ The site is a static Jekyll project. There is no application backend or database
 - Essays, posts, and tutorials written in Markdown.
 - Jekyll layouts and includes that define the site structure.
 - Small browser scripts for navigation, tag filtering, table-of-contents behavior, and homepage interactions.
-- Site styles, fonts, icons, downloads, and article figures.
+- Site styles, fonts, icons, and downloads.
 - Lightweight validation scripts for checking posts and front-end code.
 
 ## Repository Map
@@ -21,7 +21,7 @@ _includes/         Shared Jekyll partials
 _layouts/          Page and post layouts
 _posts/            Published blog posts
 _tutorials/        Published tutorials
-assets/            Site fonts, downloads, icons, and post figures
+assets/            Site fonts, downloads, and icons
 css/               Site stylesheets
 js/                Browser modules for navigation, filtering, TOC, and homepage effects
 pages/             Top-level listing pages

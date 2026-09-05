@@ -963,17 +963,24 @@ footer {
   }
 
   .post-content table:not(.post-data-table) {
+    font-size: 0.9rem;
+    line-height: 1.5;
     white-space: normal;
+  }
+
+  .post-content table:not(.post-data-table) th,
+  .post-content table:not(.post-data-table) td {
+    padding: 0.375rem;
   }
 
   .post-content table:not(.post-data-table) th:not(:last-child),
   .post-content table:not(.post-data-table) td:not(:last-child) {
-    white-space: nowrap;
+    white-space: normal;
   }
 
   .post-content table:not(.post-data-table) th:last-child,
   .post-content table:not(.post-data-table) td:last-child {
-    min-width: min(18rem, 76vw);
+    min-width: 0;
     white-space: normal;
   }
 

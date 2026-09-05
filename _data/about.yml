@@ -1,4 +1,3 @@
-name: Hunter Colson
 title: Hey, I'm Hunter.
 tagline: Medical student writing about medicine, software, and machine learning.
 bio:
@@ -8,17 +7,3 @@ email: hunter.colson@uky.edu
 social:
   github: https://github.com/huntercolson1
   linkedin: https://www.linkedin.com/in/hunter-colson/
-principles:
-  - Add your principles here.
-now:
-  intro: "A few things I'm working on outside of medical school:"
-  projects:
-    - Building an AI medical education platform for Socratic tutoring and USMLE-style question generation from uploaded material.
-    - Studying objective breast shape and volume analysis after reconstruction using LiDAR scanning and photogrammetry.
-    - Investigating HIDA scan metrics that may evaluate gallbladder dysfunction better than ejection fraction alone.
-capabilities:
-  - Medicine, dermatology, and imaging informatics
-  - AI systems, language models, and applied machine learning
-  - Data science, statistical modeling, and visualization
-  - Software engineering, full-stack tools, and product prototyping
-  - Medical education, learning design, and clear technical writing
