@@ -1,6 +1,6 @@
 {% assign normalized_tags = "" %}{% if include.post.tags %}{% capture normalized_tags %}{% for tag in include.post.tags %}{{ tag | downcase | strip }}{% unless forloop.last %}|{% endunless %}{% endfor %}{% endcapture %}{% endif %}
 <article class="entry" data-blog-post data-tags="{{ normalized_tags | strip | strip_newlines }}" data-published="{{ include.post.date | date_to_xmlschema }}">
-  {% if site.dots_option == "specimen" %}<a class="entry__thumb" href="{{ include.post.url | relative_url }}" tabindex="-1" aria-hidden="true"><canvas class="specimen" data-banner="{{ include.post.title | escape }}" data-scale="0.5"></canvas></a>{% endif %}
+  <a class="entry__thumb" href="{{ include.post.url | relative_url }}" tabindex="-1" aria-hidden="true"><canvas class="texture" data-texture="{{ include.post.title | escape }}"></canvas></a>
   <div class="entry__text">
     <h2 class="entry__title"><a href="{{ include.post.url | relative_url }}">{{ include.post.title }}</a></h2>
     {% if include.post.subtitle or include.post.description %}<p class="entry__sum">{{ include.post.subtitle | default: include.post.description }}</p>{% endif %}

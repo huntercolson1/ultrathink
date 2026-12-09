@@ -4,21 +4,10 @@ title: Hunter Colson — Medicine, Machine Learning, and Notes
 description: Medical student writing about medicine, software, and machine learning.
 permalink: /
 ---
-{% if site.dots_option == "drift" %}
-<section class="hero hero--drift">
-  <canvas class="field" data-field="drift" aria-hidden="true"></canvas>
-  <p class="hero__line">{{ site.data.about.tagline }}</p>
+<section class="hero">
+  <canvas class="field" data-field aria-hidden="true"></canvas>
+  <p class="hero__line" data-field-clear>{{ site.data.about.tagline }}</p>
 </section>
-{% elsif site.dots_option == "cursor" %}
-<section class="hero hero--cursor">
-  <p class="hero__line">{{ site.data.about.tagline }}</p>
-</section>
-{% else %}
-<section class="hero hero--specimen">
-  <canvas class="specimen specimen--hero" data-banner="random" aria-hidden="true"></canvas>
-  <p class="hero__line">{{ site.data.about.tagline }}</p>
-</section>
-{% endif %}
 
 <section class="index">
   <div class="feed">

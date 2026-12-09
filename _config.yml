@@ -4,9 +4,6 @@ description: Medical student, engineer, and AI enthusiast. Projects, experiments
 url: "https://huntercolson.dev"
 baseurl: ""
 
-# Which dot-field design the site uses: drift, cursor or specimen.
-dots_option: specimen
-
 # Note: Site also works on GitHub Pages at:
 # https://huntercolson1.github.io/ultrathink
 # (GitHub Pages will automatically redirect custom domain to root)

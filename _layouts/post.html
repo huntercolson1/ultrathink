@@ -12,9 +12,7 @@ layout: default
   {% if page.subtitle %}<p class="lede">{{ page.subtitle }}</p>{% endif %}
   <p class="meta"><time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%B %-d, %Y" }}</time>, {{ reading_minutes }} minute read</p>
 </header>
-<figure class="banner banner--{{ site.dots_option }}">
-  <canvas class="specimen" data-banner="{{ page.title | escape }}"{% if site.dots_option == "cursor" %} data-style="halftone"{% endif %} aria-hidden="true"></canvas>
-</figure>
+<canvas class="texture banner" data-texture="{{ page.title | escape }}" aria-hidden="true"></canvas>
 
 <article class="prose post-content">
   {{ content }}
