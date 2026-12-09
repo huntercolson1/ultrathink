@@ -126,6 +126,7 @@ const initField = (canvas) => {
   let P = null; // per dot: [a, b, c, q] (meaning depends on kind)
 
   const build = () => {
+    if (kind === 'band') return; // built in setup, since it depends on size
     const n = kind === 'orb' ? 26000 : 16000;
     P = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
@@ -150,10 +151,44 @@ const initField = (canvas) => {
     if (!W || !H) return;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx = canvas.getContext('2d');
+    if (kind === 'band') buildBand();
+  };
+
+  // Band: dots placed by the old field's density (dense ground, thin top, clouds),
+  // each drifting left to right at its own speed and bobbing on a slow current.
+  const buildBand = () => {
+    const n = Math.round((W * H) / 70);
+    P = new Float32Array(n * 4);
+    let k = 0, guard = 0;
+    while (k < n && guard++ < n * 20) {
+      const x = rnd() * W, y = rnd() * H, v = y / H;
+      const dens = clamp(Math.pow(v, 1.8) * 1.05 + (fbm(x / 260, y / 260, seed + 40) - 0.5) * 1.1 - 0.08) * smooth(0, 0.12, 1 - v) * smooth(0.05, 0.3, v);
+      if (rnd() > dens) continue;
+      P.set([x, y, 6 + rnd() * 14, rnd() * 100], k * 4);
+      k++;
+    }
+    P = P.subarray(0, k * 4);
   };
 
   const draw = (now) => {
     if (!ctx) return;
+    if (kind === 'band') {
+      const time = reducedMotion.matches ? 0 : (now - t0) / 1000;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      for (let i = 0; i < P.length; i += 4) {
+        const sp = P[i + 2], ph = P[i + 3];
+        const x0 = P[i] + sp * time;
+        const flow = vnoise(x0 / 180, P[i + 1] / 90 + time * 0.05, seed + 7) - 0.5;
+        const x = ((x0 + flow * 30) % W + W) % W;
+        const y = P[i + 1] + flow * 22 + Math.sin(time * 0.6 + ph) * 3;
+        ctx.rect(x - 0.6, y - 0.6, 1.2, 1.2);
+      }
+      ctx.fill();
+      return;
+    }
     const time = reducedMotion.matches ? 6 : (now - t0) / 1000;
     const cx = W / 2, cy = H / 2;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

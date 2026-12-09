@@ -174,7 +174,9 @@ h1 {
 }
 
 .hero .field {
-  height: min(64svh, 560px);
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  height: min(62svh, 560px);
 }
 
 .sr-only {
