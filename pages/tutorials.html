@@ -11,7 +11,7 @@ permalink: /tutorials/
 
 <section class="index">
   {% include tag-filter.html %}
-  <div class="feed" id="blog-feed">
+  <div class="feed feed--{{ site.list_style | default: 'rows' }}" id="blog-feed">
     {% if site.tutorials.size > 0 %}
     {% for tutorial in site.tutorials %}{% include entry.html post=tutorial %}{% endfor %}
     <p class="empty" data-blog-empty role="status" hidden>No tutorials match this tag.</p>

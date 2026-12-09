@@ -6,6 +6,8 @@ baseurl: ""
 
 # The moving dots on the home page: band (full width), orb or ring.
 home_object: band
+# Post list layout: rows (thumbnail, title, summary, date), index (date and title, no lines) or strip (dot strip above each title).
+list_style: index
 
 # Note: Site also works on GitHub Pages at:
 # https://huntercolson1.github.io/ultrathink

@@ -10,7 +10,7 @@ permalink: /
 </section>
 
 <section class="index">
-  <div class="feed">
+  <div class="feed feed--{{ site.list_style | default: 'rows' }}">
     {% assign recent_writing = site.posts | concat: site.tutorials | sort: "date" | reverse %}
     {% for post in recent_writing limit:8 %}{% include entry.html post=post %}{% endfor %}
   </div>

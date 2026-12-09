@@ -143,7 +143,7 @@ h1 {
 }
 
 .intro {
-  padding: 48px 0 40px;
+  padding: 32px 0 40px;
 }
 
 .lede {
@@ -468,9 +468,7 @@ h1 {
 .post-end {
   display: flex;
   justify-content: space-between;
-  margin: 32px 0 96px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
+  margin: 64px 0 96px;
   font-size: 13px;
 }
 
@@ -487,7 +485,6 @@ h1 {
   display: flex;
   justify-content: space-between;
   padding: 24px 0 40px;
-  border-top: 1px solid var(--line);
   color: var(--mute);
   font-size: 13px;
 }
@@ -516,5 +513,64 @@ h1 {
 
   .entry__date {
     grid-column: 2;
+  }
+}
+
+/* List layout: index (date column, title and summary, no lines, no thumbnails) */
+.feed--index .entry {
+  grid-template-columns: 88px minmax(0, 1fr);
+  padding: 16px 0;
+  border-top: 0;
+}
+
+.feed--index .entry__thumb {
+  display: none;
+}
+
+.feed--index .entry__text {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.feed--index .entry__date {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+/* List layout: strip (a wide dot strip over each title, date beside it) */
+.feed--strip .entry {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 0 0 40px;
+  border-top: 0;
+}
+
+.feed--strip .entry__thumb {
+  grid-column: 1 / -1;
+  margin: 0 0 16px;
+}
+
+.feed--strip .entry__thumb .texture {
+  height: 32px;
+  opacity: 1;
+}
+
+@media (width <= 600px) {
+  .feed--index .entry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .feed--index .entry__text,
+  .feed--index .entry__date {
+    grid-row: auto;
+    grid-column: 1;
+  }
+
+  .feed--strip .entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .feed--strip .entry__date {
+    grid-column: 1;
   }
 }
