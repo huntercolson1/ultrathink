@@ -183,7 +183,7 @@ const initWordmark = (canvas) => {
 
   const start = () => {
     build();
-    unit = window.innerWidth < 600 ? 2 : 3;
+    unit = 2;
     if (!cells.length) return;
     if (!still) scramble = performance.now();
     raf = requestAnimationFrame(draw);

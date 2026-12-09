@@ -5,11 +5,10 @@
     <canvas class="wordmark" data-wordmark="Hunter Colson" role="img" aria-label="Hunter Colson"></canvas>
   </a>
   <nav aria-label="Primary">
-    <ul class="top__nav caps">
+    <ul class="top__nav">
       {% for item in site.data.nav %}
       <li><a href="{{ item.url | relative_url }}"{% if current_nav_url == item.url %} aria-current="page"{% endif %}>{{ item.title }}</a></li>
       {% endfor %}
     </ul>
   </nav>
 </header>
-<div class="rule" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>

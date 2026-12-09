@@ -29,22 +29,15 @@ permalink: /about/
 }
 </script>
 
-<section class="intro intro--page">
-  <div>
-    <p class="crumb caps">Index <b>/ About</b></p>
-    <h1>{{ site.data.about.title }}</h1>
-  </div>
-  <p class="lede">{{ site.data.about.tagline }}</p>
+<section class="intro">
+  <h1>{{ site.data.about.title }}</h1>
 </section>
-<canvas class="strip" data-stipple data-preset="glow" aria-hidden="true"></canvas>
 
-<section class="about">
-  <div class="about__bio">
-    {% for paragraph in site.data.about.bio %}<p>{{ paragraph }}</p>{% endfor %}
-  </div>
-  <dl class="spec">
-    {% if site.data.about.social.github %}<div><dt class="caps">GitHub</dt><dd><a href="{{ site.data.about.social.github }}">huntercolson1</a></dd></div>{% endif %}
-    {% if site.data.about.social.linkedin %}<div><dt class="caps">LinkedIn</dt><dd><a href="{{ site.data.about.social.linkedin }}">hunter-colson</a></dd></div>{% endif %}
-    {% if site.data.about.email %}<div><dt class="caps">Email</dt><dd><a href="mailto:{{ site.data.about.email }}">{{ site.data.about.email }}</a></dd></div>{% endif %}
-  </dl>
+<section class="prose about">
+  {% for paragraph in site.data.about.bio %}<p>{{ paragraph }}</p>{% endfor %}
+  <p class="links">
+    {% if site.data.about.social.github %}<a href="{{ site.data.about.social.github }}">GitHub</a>{% endif %}
+    {% if site.data.about.social.linkedin %}<a href="{{ site.data.about.social.linkedin }}">LinkedIn</a>{% endif %}
+    {% if site.data.about.email %}<a href="mailto:{{ site.data.about.email }}">Email</a>{% endif %}
+  </p>
 </section>

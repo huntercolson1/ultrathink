@@ -6,20 +6,12 @@ permalink: /
 ---
 
 <section class="intro">
-  <div>
-    <p class="crumb caps">Index <b>/ Hunter Colson</b></p>
-    <h1>Medicine, machines,<em>and notes.</em></h1>
-  </div>
   <p class="lede">{{ site.data.about.tagline }}</p>
 </section>
 
-<figure class="plate">
-  <canvas class="plate__canvas" data-stipple data-preset="fade" aria-hidden="true"></canvas>
-  <figcaption class="plate__cap caps"><span>Fig. 1</span><span>Stipple, seed <output data-seed>7</output></span><button type="button" class="plate__btn caps" data-reseed>New seed</button></figcaption>
-</figure>
+<canvas class="plate" data-stipple data-preset="fade" aria-hidden="true"></canvas>
 
 <section class="index">
-  <h2 class="label caps">Latest</h2>
   <div class="feed">
     {% assign recent_writing = site.posts | concat: site.tutorials | sort: "date" | reverse %}
     {% for post in recent_writing limit:6 %}{% include entry.html post=post %}{% endfor %}
