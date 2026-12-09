@@ -171,50 +171,58 @@ const initField = (canvas) => {
     O = new Float32Array(k * 4); // per dot: offset x, offset y, velocity x, velocity y
   };
 
-  // Interaction: the pointer pushes nearby dots aside, a click or tap sends a ring
-  // outward, and springs ease every dot back into the current.
+  // Interaction, like a hand through water: a moving pointer drags nearby dots along
+  // with it (a soft Gaussian falloff, so there's no hard hole), a click or tap sends a
+  // gentle swell outward, and loose springs let every dot drift back into the current.
   let O = null;
-  const pointer = { x: 0, y: 0, on: false };
+  const pointer = { x: 0, y: 0, vx: 0, vy: 0, on: false, t: 0 };
   const ripples = [];
-  const REACH = 70, PUSH = 1.6, SPRING = 0.04, DAMP = 0.86;
-  const RING_SPEED = 320, RING_WIDTH = 22, RING_LIFE = 1.4, RING_PUSH = 6;
+  const SIGMA = 40, DRAG = 0.03, SPRING = 0.022, DAMP = 0.9;
+  const SWELL_SPEED = 240, SWELL_WIDTH = 34, SWELL_LIFE = 1.8, SWELL_PUSH = 0.65;
   const local = (e) => {
     const r = canvas.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
   };
   if (kind === 'band') {
     canvas.addEventListener('pointermove', (e) => {
-      [pointer.x, pointer.y] = local(e);
-      pointer.on = true;
+      const [x, y] = local(e), now = performance.now();
+      if (pointer.on) {
+        const dt = Math.max(8, now - pointer.t) / 33; // velocity in px per frame at 30fps
+        pointer.vx = pointer.vx * 0.5 + ((x - pointer.x) / dt) * 0.5;
+        pointer.vy = pointer.vy * 0.5 + ((y - pointer.y) / dt) * 0.5;
+        const sp = Math.hypot(pointer.vx, pointer.vy), cap = 14;
+        if (sp > cap) { pointer.vx *= cap / sp; pointer.vy *= cap / sp; }
+      }
+      pointer.x = x; pointer.y = y; pointer.t = now; pointer.on = true;
     }, { passive: true });
-    const off = () => { pointer.on = false; };
+    const off = () => { pointer.on = false; pointer.vx = pointer.vy = 0; };
     canvas.addEventListener('pointerleave', off);
     canvas.addEventListener('pointercancel', off);
     canvas.addEventListener('pointerdown', (e) => {
       const [x, y] = local(e);
       ripples.push({ x, y, t: performance.now() });
       if (ripples.length > 3) ripples.shift();
-      if (e.pointerType !== 'mouse') pointer.on = false; // a tap shouldn't leave a hole behind
     }, { passive: true });
   }
 
   // Moves dot j (base position x, y) by its offset and returns the drawn position.
   const nudge = (j, x, y, now) => {
     let ox = O[j], oy = O[j + 1], vx = O[j + 2], vy = O[j + 3];
-    if (pointer.on) {
+    if (pointer.on && (pointer.vx || pointer.vy)) {
       const dx = x + ox - pointer.x, dy = y + oy - pointer.y, d2 = dx * dx + dy * dy;
-      if (d2 < REACH * REACH && d2 > 0.01) {
-        const d = Math.sqrt(d2), f = (1 - d / REACH) ** 2 * PUSH;
-        vx += (dx / d) * f; vy += (dy / d) * f;
+      if (d2 < 9 * SIGMA * SIGMA) {
+        const g = Math.exp(-d2 / (2 * SIGMA * SIGMA)) * DRAG;
+        vx += pointer.vx * g; vy += pointer.vy * g;
       }
     }
     for (const r of ripples) {
-      const age = (now - r.t) / 1000, front = age * RING_SPEED;
+      const age = (now - r.t) / 1000, front = age * SWELL_SPEED;
       const dx = x + ox - r.x, dy = y + oy - r.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
-      const gap = Math.abs(d - front);
-      if (gap < RING_WIDTH) {
-        const f = (1 - gap / RING_WIDTH) * (1 - age / RING_LIFE) * RING_PUSH;
-        vx += (dx / d) * f; vy += (dy / d) * f;
+      const gap = (d - front) / SWELL_WIDTH;
+      if (gap > -1 && gap < 1) {
+        const crest = Math.cos(gap * Math.PI / 2) ** 2; // one smooth bump, no hard edge
+        const k = crest * (1 - age / SWELL_LIFE) ** 2 * SWELL_PUSH;
+        vx += (dx / d) * k; vy += (dy / d) * k;
       }
     }
     vx = (vx - ox * SPRING) * DAMP; vy = (vy - oy * SPRING) * DAMP;
@@ -231,7 +239,9 @@ const initField = (canvas) => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = ink;
-      while (ripples.length && (now - ripples[0].t) / 1000 > RING_LIFE) ripples.shift();
+      while (ripples.length && (now - ripples[0].t) / 1000 > SWELL_LIFE) ripples.shift();
+      pointer.vx *= 0.8; pointer.vy *= 0.8; // a still pointer stops stirring
+      if (Math.abs(pointer.vx) + Math.abs(pointer.vy) < 0.01) pointer.vx = pointer.vy = 0;
       const live = !reducedMotion.matches;
       ctx.beginPath();
       for (let i = 0; i < P.length; i += 4) {
