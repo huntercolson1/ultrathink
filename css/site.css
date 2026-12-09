@@ -170,13 +170,14 @@ h1 {
 }
 
 .hero {
-  margin-bottom: 24px;
+  margin-bottom: 40px;
 }
 
 .hero .field {
   width: 100vw;
   margin-left: calc(50% - 50vw);
-  height: min(62svh, 560px);
+  height: min(46svh, 440px);
+  touch-action: pan-y;
 }
 
 .sr-only {
@@ -203,7 +204,7 @@ h1 {
   grid-template-columns: 88px minmax(0, 1fr) auto;
   gap: 0 24px;
   align-items: baseline;
-  padding: 20px 0;
+  padding: 24px 0;
   border-top: 1px solid var(--line);
 }
 
@@ -211,11 +212,17 @@ h1 {
 .entry__thumb {
   display: block;
   align-self: start;
-  margin-top: 4px;
+  margin-top: 5px;
 }
 
 .entry__thumb .texture {
-  height: 56px;
+  height: 48px;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+
+.entry:hover .entry__thumb .texture {
+  opacity: 1;
 }
 
 .entry[hidden] {
@@ -495,7 +502,7 @@ h1 {
   }
 
   .hero .field {
-    height: 48svh;
+    height: 40svh;
   }
 
   .entry {
@@ -504,7 +511,7 @@ h1 {
   }
 
   .entry__thumb .texture {
-    height: 46px;
+    height: 40px;
   }
 
   .entry__date {

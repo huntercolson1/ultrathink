@@ -157,17 +157,71 @@ const initField = (canvas) => {
   // Band: dots placed by the old field's density (dense ground, thin top, clouds),
   // each drifting left to right at its own speed and bobbing on a slow current.
   const buildBand = () => {
-    const n = Math.round((W * H) / 70);
+    const n = Math.round((W * H) / 60);
     P = new Float32Array(n * 4);
     let k = 0, guard = 0;
     while (k < n && guard++ < n * 20) {
       const x = rnd() * W, y = rnd() * H, v = y / H;
-      const dens = clamp(Math.pow(v, 1.8) * 1.05 + (fbm(x / 260, y / 260, seed + 40) - 0.5) * 1.1 - 0.08) * smooth(0, 0.12, 1 - v) * smooth(0.05, 0.3, v);
+      const dens = clamp(Math.pow(v, 1.3) * 1.05 + (fbm(x / 260, y / 260, seed + 40) - 0.5) * 1.1 - 0.04) * smooth(0, 0.18, 1 - v) * smooth(0, 0.22, v);
       if (rnd() > dens) continue;
       P.set([x, y, 6 + rnd() * 14, rnd() * 100], k * 4);
       k++;
     }
     P = P.subarray(0, k * 4);
+    O = new Float32Array(k * 4); // per dot: offset x, offset y, velocity x, velocity y
+  };
+
+  // Interaction: the pointer pushes nearby dots aside, a click or tap sends a ring
+  // outward, and springs ease every dot back into the current.
+  let O = null;
+  const pointer = { x: 0, y: 0, on: false };
+  const ripples = [];
+  const REACH = 70, PUSH = 1.6, SPRING = 0.04, DAMP = 0.86;
+  const RING_SPEED = 320, RING_WIDTH = 22, RING_LIFE = 1.4, RING_PUSH = 6;
+  const local = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  if (kind === 'band') {
+    canvas.addEventListener('pointermove', (e) => {
+      [pointer.x, pointer.y] = local(e);
+      pointer.on = true;
+    }, { passive: true });
+    const off = () => { pointer.on = false; };
+    canvas.addEventListener('pointerleave', off);
+    canvas.addEventListener('pointercancel', off);
+    canvas.addEventListener('pointerdown', (e) => {
+      const [x, y] = local(e);
+      ripples.push({ x, y, t: performance.now() });
+      if (ripples.length > 3) ripples.shift();
+      if (e.pointerType !== 'mouse') pointer.on = false; // a tap shouldn't leave a hole behind
+    }, { passive: true });
+  }
+
+  // Moves dot j (base position x, y) by its offset and returns the drawn position.
+  const nudge = (j, x, y, now) => {
+    let ox = O[j], oy = O[j + 1], vx = O[j + 2], vy = O[j + 3];
+    if (pointer.on) {
+      const dx = x + ox - pointer.x, dy = y + oy - pointer.y, d2 = dx * dx + dy * dy;
+      if (d2 < REACH * REACH && d2 > 0.01) {
+        const d = Math.sqrt(d2), f = (1 - d / REACH) ** 2 * PUSH;
+        vx += (dx / d) * f; vy += (dy / d) * f;
+      }
+    }
+    for (const r of ripples) {
+      const age = (now - r.t) / 1000, front = age * RING_SPEED;
+      const dx = x + ox - r.x, dy = y + oy - r.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const gap = Math.abs(d - front);
+      if (gap < RING_WIDTH) {
+        const f = (1 - gap / RING_WIDTH) * (1 - age / RING_LIFE) * RING_PUSH;
+        vx += (dx / d) * f; vy += (dy / d) * f;
+      }
+    }
+    vx = (vx - ox * SPRING) * DAMP; vy = (vy - oy * SPRING) * DAMP;
+    ox += vx; oy += vy;
+    if (Math.abs(ox) + Math.abs(oy) + Math.abs(vx) + Math.abs(vy) < 0.02) ox = oy = vx = vy = 0;
+    O[j] = ox; O[j + 1] = oy; O[j + 2] = vx; O[j + 3] = vy;
+    return [x + ox, y + oy];
   };
 
   const draw = (now) => {
@@ -177,13 +231,16 @@ const initField = (canvas) => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = ink;
+      while (ripples.length && (now - ripples[0].t) / 1000 > RING_LIFE) ripples.shift();
+      const live = !reducedMotion.matches;
       ctx.beginPath();
       for (let i = 0; i < P.length; i += 4) {
         const sp = P[i + 2], ph = P[i + 3];
         const x0 = P[i] + sp * time;
         const flow = vnoise(x0 / 180, P[i + 1] / 90 + time * 0.05, seed + 7) - 0.5;
-        const x = ((x0 + flow * 30) % W + W) % W;
-        const y = P[i + 1] + flow * 22 + Math.sin(time * 0.6 + ph) * 3;
+        let x = ((x0 + flow * 30) % W + W) % W;
+        let y = P[i + 1] + flow * 22 + Math.sin(time * 0.6 + ph) * 3;
+        if (live) [x, y] = nudge(i, x, y, now);
         ctx.rect(x - 0.6, y - 0.6, 1.2, 1.2);
       }
       ctx.fill();
