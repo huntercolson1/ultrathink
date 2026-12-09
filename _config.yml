@@ -4,6 +4,9 @@ description: Medical student, engineer, and AI enthusiast. Projects, experiments
 url: "https://huntercolson.dev"
 baseurl: ""
 
+# The moving object on the home page: orb or ring.
+home_object: orb
+
 # Note: Site also works on GitHub Pages at:
 # https://huntercolson1.github.io/ultrathink
 # (GitHub Pages will automatically redirect custom domain to root)

@@ -5,8 +5,8 @@ description: Medical student writing about medicine, software, and machine learn
 permalink: /
 ---
 <section class="hero">
-  <canvas class="field" data-field aria-hidden="true"></canvas>
-  <p class="hero__line" data-field-clear>{{ site.data.about.tagline }}</p>
+  <h1 class="sr-only">Hunter Colson</h1>
+  <canvas class="field" data-field="{{ site.home_object | default: 'orb' }}" aria-hidden="true"></canvas>
 </section>
 
 <section class="index">

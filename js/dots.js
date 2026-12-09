@@ -113,13 +113,36 @@ const paintTexture = (canvas) => {
   ctx.fill();
 };
 
-// The home page field: a fixed lattice of dots that clouds drift through, slowly.
-// Dots stay clear of the text laid over it ([data-field-clear]).
+// The home page object: random stipple dots on an orb or in a ring, turning left to right.
+// "orb": dots on a sphere, shaded by a fixed light, with a surface pattern that turns with it.
+// "ring": dots in a tilted ring; inner dots orbit faster than outer ones, like a disc of dust.
 const initField = (canvas) => {
+  const kind = canvas.dataset.field || 'orb';
   const seed = Math.floor(Math.random() * 99999);
-  const D = 4.2, NC = 28, FPS = 24;
-  let W = 0, H = 0, dpr = 1, cells = null, g = null, gx = 0, gy = 0, clear = [];
-  let raf = 0, last = 0, visible = true, ctx = null;
+  const rnd = (() => { let a = seed | 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+  const FPS = 30;
+  const t0 = performance.now();
+  let W = 0, H = 0, dpr = 1, ctx = null, raf = 0, last = 0, visible = true;
+  let P = null; // per dot: [a, b, c, q] (meaning depends on kind)
+
+  const build = () => {
+    const n = kind === 'orb' ? 26000 : 16000;
+    P = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      if (kind === 'orb') {
+        // Uniform point on the sphere, plus a pattern value that travels with the surface.
+        const z = rnd() * 2 - 1, phi = rnd() * Math.PI * 2, r = Math.sqrt(1 - z * z);
+        const x = r * Math.cos(phi), y = z, zz = r * Math.sin(phi);
+        const pat = fbm(x * 1.6 + 5, y * 1.6 + zz * 1.3, seed + 40);
+        P.set([phi, y, pat, rnd()], i * 4);
+      } else {
+        // Ring radius from 0.55 to 1 (denser in bands), angle, small thickness.
+        let rr = 0.55 + rnd() * 0.45;
+        rr += (fbm(rr * 9, 0.5, seed + 3) - 0.5) * 0.06;
+        P.set([rr, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.035, rnd()], i * 4);
+      }
+    }
+  };
 
   const setup = () => {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -127,44 +150,45 @@ const initField = (canvas) => {
     if (!W || !H) return;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx = canvas.getContext('2d');
-    const cols = Math.ceil(W / D), rows = Math.ceil(H / D);
-    cells = new Float32Array(cols * rows * 3);
-    let n = 0;
-    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-      cells[n++] = (i + 0.5 + (hash(i, j, seed + 1) - 0.5) * 0.9) * D;
-      cells[n++] = (j + 0.5 + (hash(i, j, seed + 2) - 0.5) * 0.9) * D;
-      cells[n++] = hash(i, j, seed + 3) * 0.65 + 0.35 * smooth(0.2, 0.8, vnoise(i / 2.3, j / 2.3, seed + 5));
-    }
-    gx = Math.ceil(W / NC) + 2; gy = Math.ceil(H / NC) + 2;
-    g = new Float32Array(gx * gy);
-    const box = canvas.getBoundingClientRect();
-    clear = Array.from(canvas.parentElement.querySelectorAll('[data-field-clear]')).map((el) => {
-      const b = el.getBoundingClientRect(), pad = 28;
-      return { x0: b.left - box.left - pad, y0: b.top - box.top - pad, x1: b.right - box.left + pad, y1: b.bottom - box.top + pad };
-    });
   };
 
   const draw = (now) => {
-    if (!cells) return;
-    const drift = reducedMotion.matches ? 0 : now / 1000 * 0.018;
-    for (let y = 0; y < gy; y++) for (let x = 0; x < gx; x++) g[y * gx + x] = fbm(x / 14 + drift, y / 14 - drift * 0.4, seed + 40);
+    if (!ctx) return;
+    const time = reducedMotion.matches ? 6 : (now - t0) / 1000;
+    const cx = W / 2, cy = H / 2;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = ink;
-    ctx.beginPath();
-    for (let n = 0; n < cells.length; n += 3) {
-      const x = cells[n], y = cells[n + 1];
-      const fx = x / NC, fy = y / NC, ix = fx | 0, iy = fy | 0, ux = fx - ix, uy = fy - iy, o = iy * gx + ix;
-      const cl = g[o] + (g[o + 1] - g[o]) * ux + (g[o + gx] - g[o]) * uy + (g[o] - g[o + 1] - g[o + gx] + g[o + gx + 1]) * ux * uy;
-      let t = Math.pow(y / H, 1.4) * 1.05 + (cl - 0.5) * 1.2 - 0.06;
-      t *= smooth(0, 0.12, 1 - y / H);
-      for (const c of clear) {
-        const dx = Math.max(c.x0 - x, 0, x - c.x1), dy = Math.max(c.y0 - y, 0, y - c.y1);
-        t *= smooth(0, 36, Math.hypot(dx, dy));
+    const back = new window.Path2D(), front = new window.Path2D();
+    const d = 1.2;
+    if (kind === 'orb') {
+      const R = Math.min(W, H) * 0.4, spin = time * (Math.PI * 2 / 48);
+      const lx = -0.55, ly = -0.45, lz = 0.7; // light from upper left, in front
+      for (let i = 0; i < P.length; i += 4) {
+        const phi = P[i] + spin, y = P[i + 1], rr = Math.sqrt(1 - y * y);
+        const x = rr * Math.cos(phi), z = rr * Math.sin(phi);
+        if (z < 0) continue; // far side hidden
+        const shade = clamp(x * lx + y * ly + z * lz);
+        const t = clamp(0.08 + Math.pow(1 - shade, 1.3) * 0.75 + (P[i + 2] - 0.5) * 0.55);
+        if (P[i + 3] > t) continue;
+        front.rect(cx + x * R - d / 2, cy + y * R - d / 2, d, d);
       }
-      if (cells[n + 2] < t * 0.8) ctx.rect(x - 0.6, y - 0.6, 1.2, 1.2);
+    } else {
+      const R = Math.min(W * 0.44, H * 0.95), tilt = 0.4; // ellipse squash
+      for (let i = 0; i < P.length; i += 4) {
+        const rr = P[i], a = P[i + 1] + time * 0.22 * Math.pow(rr, -1.5);
+        const x = rr * Math.cos(a), z = rr * Math.sin(a);
+        // Patchy density that travels with the dust.
+        const dens = 0.35 + 0.65 * smooth(0.35, 0.7, fbm(rr * 4 + Math.cos(P[i + 1]) * 1.5, Math.sin(P[i + 1]) * 1.5, seed + 9));
+        if (P[i + 3] > dens) continue;
+        const px = cx + x * R, py = cy + (z * tilt + P[i + 2]) * R;
+        (z < 0 ? back : front).rect(px - d / 2, py - d / 2, d, d);
+      }
     }
-    ctx.fill();
+    ctx.fillStyle = ink;
+    ctx.globalAlpha = 0.35;
+    ctx.fill(back);
+    ctx.globalAlpha = 1;
+    ctx.fill(front);
   };
 
   const loop = (now) => {
@@ -178,6 +202,7 @@ const initField = (canvas) => {
     if (!raf && !reducedMotion.matches) raf = requestAnimationFrame(loop);
   };
 
+  build();
   setup();
   start();
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); }).observe(canvas);
