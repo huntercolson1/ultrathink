@@ -118,7 +118,10 @@ const paintTexture = (canvas) => {
 // "ring": dots in a tilted ring; inner dots orbit faster than outer ones, like a disc of dust.
 const initField = (canvas) => {
   const kind = canvas.dataset.field || 'orb';
-  const seed = Math.floor(Math.random() * 99999);
+  // A post banner passes its title as the seed, so it keeps its shape on every visit;
+  // the home band gets a new one each load.
+  const titled = canvas.dataset.seed != null;
+  const seed = titled ? seedOf(canvas.dataset.seed) : Math.floor(Math.random() * 99999);
   const rnd = (() => { let a = seed | 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
   const FPS = 30;
   const t0 = performance.now();
@@ -159,12 +162,23 @@ const initField = (canvas) => {
   const buildBand = () => {
     const n = Math.round((W * H) / 60);
     P = new Float32Array(n * 4);
+    // Banners use the post's seeded composition (cloud, edge, band...) and drift slowly,
+    // so the shape holds while it moves; the home band is a dense ground that thins upward.
+    const r = (m) => hash(seed, m, 977);
+    const comp = titled ? COMPOSITIONS[NAMES[Math.floor(r(0) * NAMES.length)]]((m) => r(10 + m)) : null;
+    const cloud = 0.25 + r(4) * 0.35, cs = (70 + r(5) * 120) * (W / REF_W);
+    const density = titled
+      ? (x, y) => clamp(comp(x / W, y / H) + cloud * (fbm(x / cs, y / cs, seed + 40) - 0.5) * 2.2) * 0.8 * smooth(0, 0.12, Math.min(y / H, 1 - y / H))
+      : (x, y) => {
+        const v = y / H;
+        return clamp(Math.pow(v, 1.3) * 1.05 + (fbm(x / 260, y / 260, seed + 40) - 0.5) * 1.1 - 0.04) * smooth(0, 0.18, 1 - v) * smooth(0, 0.22, v);
+      };
+    const speed = titled ? [1.5, 4] : [6, 14];
     let k = 0, guard = 0;
     while (k < n && guard++ < n * 20) {
-      const x = rnd() * W, y = rnd() * H, v = y / H;
-      const dens = clamp(Math.pow(v, 1.3) * 1.05 + (fbm(x / 260, y / 260, seed + 40) - 0.5) * 1.1 - 0.04) * smooth(0, 0.18, 1 - v) * smooth(0, 0.22, v);
-      if (rnd() > dens) continue;
-      P.set([x, y, 6 + rnd() * 14, rnd() * 100], k * 4);
+      const x = rnd() * W, y = rnd() * H;
+      if (rnd() > density(x, y)) continue;
+      P.set([x, y, speed[0] + rnd() * speed[1], rnd() * 100], k * 4);
       k++;
     }
     P = P.subarray(0, k * 4);

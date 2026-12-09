@@ -10,7 +10,7 @@ permalink: /blog/
 </section>
 
 <section class="index">
-  {% include tag-filter.html %}
+  {% if site.posts.size > 5 %}{% include tag-filter.html %}{% endif %}
   <div class="feed feed--{{ site.list_style | default: 'rows' }}" id="blog-feed">
     {% if site.posts == empty %}<p class="empty">No posts yet.</p>{% else %}
     {% for post in site.posts %}{% include entry.html post=post %}{% endfor %}

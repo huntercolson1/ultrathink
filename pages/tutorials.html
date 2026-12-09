@@ -10,7 +10,7 @@ permalink: /tutorials/
 </section>
 
 <section class="index">
-  {% include tag-filter.html %}
+  {% if site.tutorials.size > 5 %}{% include tag-filter.html %}{% endif %}
   <div class="feed feed--{{ site.list_style | default: 'rows' }}" id="blog-feed">
     {% if site.tutorials.size > 0 %}
     {% for tutorial in site.tutorials %}{% include entry.html post=tutorial %}{% endfor %}

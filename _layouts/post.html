@@ -12,7 +12,7 @@ layout: default
   {% if page.subtitle %}<p class="lede">{{ page.subtitle }}</p>{% endif %}
   <p class="meta"><time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%B %-d, %Y" }}</time>, {{ reading_minutes }} minute read</p>
 </header>
-<canvas class="texture banner" data-texture="{{ page.title | escape }}" aria-hidden="true"></canvas>
+<canvas class="field banner" data-field="band" data-seed="{{ page.title | escape }}" aria-hidden="true"></canvas>
 
 <article class="prose post-content">
   {{ content }}
