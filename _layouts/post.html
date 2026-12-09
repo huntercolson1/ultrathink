@@ -8,10 +8,13 @@ layout: default
 {% if page.collection == "tutorials" %}{% assign post_index_url = "/tutorials/" %}{% assign post_index_label = "Tutorials" %}{% endif %}
 
 <header class="intro intro--post">
-  <p class="meta">{{ page.date | date: "%Y-%m-%d" }} · {{ reading_minutes }} min read</p>
   <h1>{{ page.title }}</h1>
   {% if page.subtitle %}<p class="lede">{{ page.subtitle }}</p>{% endif %}
+  <p class="meta"><time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%B %-d, %Y" }}</time>, {{ reading_minutes }} minute read</p>
 </header>
+<figure class="banner banner--{{ site.dots_option }}">
+  <canvas class="specimen" data-banner="{{ page.title | escape }}"{% if site.dots_option == "cursor" %} data-style="halftone"{% endif %} aria-hidden="true"></canvas>
+</figure>
 
 <article class="prose post-content">
   {{ content }}

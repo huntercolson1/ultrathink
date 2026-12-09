@@ -50,8 +50,10 @@ const gradient = (P, W, H) => {
   };
 };
 
-const stipple = (ctx, P, W, H, k, ink, seed) => {
-  const d = Math.max(0.6, P.dot * k), grad = gradient(P, W, H), cs = P.cloudS * k;
+const stipple = (ctx, P, W, H, k, ink, seed) => stippleWith(ctx, P, W, H, k, ink, seed, gradient(P, W, H));
+
+const stippleWith = (ctx, P, W, H, k, ink, seed, grad) => {
+  const d = Math.max(0.6, P.dot * k), cs = P.cloudS * k;
   const cols = Math.ceil(W / d), rows = Math.ceil(H / d), r = d * 0.62;
   ctx.fillStyle = ink;
   ctx.beginPath();
@@ -85,6 +87,175 @@ const paintStipple = (canvas) => {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   stipple(ctx, P, canvas.width, canvas.height, dpr, inkColor(), seed);
+};
+
+// A string's seed, so each post gets the same texture every visit.
+export const seedOf = (text) => {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return (h >>> 0) % 99991;
+};
+
+// Deterministic texture settings for a seed: one family of looks, never two alike.
+const bannerParams = (seed) => {
+  const r = (n) => hash(seed, n, 977);
+  const kinds = ['linear', 'linear', 'radial', 'mesh'];
+  return {
+    dir: kinds[Math.floor(r(1) * kinds.length)],
+    angle: Math.round(r(2) * 360),
+    g0: r(3) * 0.25,
+    g1: 0.8 + r(4) * 0.2,
+    fall: 0.9 + r(5) * 0.9,
+    dot: 1.1 + r(6) * 0.9,
+    dens: 0.75 + r(7) * 0.2,
+    cloud: 0.15 + r(8) * 0.5,
+    cloudS: 180 + r(9) * 420,
+    grit: 0.2 + r(10) * 0.6,
+    rev: r(11) > 0.6,
+    mpts: 3 + Math.floor(r(12) * 4),
+    hShape: ['circle', 'circle', 'square', 'line'][Math.floor(r(13) * 4)],
+    hCell: 7 + Math.round(r(14) * 9),
+    hAngle: Math.round(r(15) * 90)
+  };
+};
+
+const meshGrad = (P, W, H, seed) => {
+  const pts = [];
+  for (let i = 0; i < P.mpts; i++) pts.push({ x: hash(i, 1, seed) * W, y: hash(i, 2, seed) * H, v: i % 2 ? 1 : hash(i, 3, seed) * 0.25 });
+  const sc = Math.hypot(W, H) * 0.18;
+  return (x, y) => {
+    let sw = 0, sv = 0;
+    for (const p of pts) {
+      const dx = (x - p.x) / sc, dy = (y - p.y) / sc, w = 1 / Math.pow(dx * dx + dy * dy + 0.05, 1.6);
+      sw += w; sv += w * p.v;
+    }
+    let t = sv / sw;
+    if (P.rev) t = 1 - t;
+    return Math.pow(t, P.fall);
+  };
+};
+
+const halftone = (ctx, P, W, H, k, ink, seed, grad) => {
+  const c = Math.max(2, P.hCell * k), a = (P.hAngle * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+  const cx = W / 2, cy = H / 2, n = Math.ceil(Math.hypot(W, H) / 2 / c) + 1, cs = P.cloudS * k;
+  ctx.fillStyle = ink;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(a);
+  ctx.beginPath();
+  for (let i = -n; i <= n; i++) {
+    for (let j = -n; j <= n; j++) {
+      const u = i * c, v = j * c, wx = cx + u * ca - v * sa, wy = cy + u * sa + v * ca;
+      if (wx < -c || wy < -c || wx > W + c || wy > H + c) continue;
+      let t = grad(wx, wy);
+      if (P.cloud > 0) t += P.cloud * (fbm(wx / cs, wy / cs, seed + 40) - 0.5) * 2.4;
+      t = (t < 0 ? 0 : t > 1 ? 1 : t) * P.dens;
+      if (t < 0.02) continue;
+      if (P.hShape === 'square') { const q = c * Math.sqrt(t); ctx.rect(u - q / 2, v - q / 2, q, q); }
+      else if (P.hShape === 'line') ctx.rect(u - c / 2 - 0.5, v - (c * t) / 2, c + 1, c * t);
+      else { const rr = c * 0.5 * Math.sqrt(t) * 1.3; ctx.moveTo(u + rr, v); ctx.arc(u, v, rr, 0, 6.2832); }
+    }
+  }
+  ctx.fill();
+  ctx.restore();
+};
+
+// Paint a post's banner from its title: stipple, or halftone when data-style says so.
+const paintBanner = (canvas) => {
+  const key = canvas.dataset.banner || '';
+  if (key === 'random' && !canvas.dataset.rand) canvas.dataset.rand = String(Math.random());
+  const seed = seedOf(key === 'random' ? canvas.dataset.rand : key);
+  const P = bannerParams(seed);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const W = canvas.width, H = canvas.height, ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  const k = dpr * (canvas.dataset.scale ? Number(canvas.dataset.scale) : 1);
+  const grad = P.dir === 'mesh' ? meshGrad(P, W, H, seed) : gradient(P, W, H);
+  if (canvas.dataset.style === 'halftone') halftone(ctx, P, W, H, k, inkColor(), seed, grad);
+  else stippleWith(ctx, P, W, H, k, inkColor(), seed, grad);
+  const label = canvas.parentElement && canvas.parentElement.querySelector('[data-banner-seed]');
+  if (label) label.textContent = String(seed).padStart(5, '0');
+};
+
+// A live dot field: clouds drift through a fixed grid of dots; the pointer can stir it.
+const initField = (canvas) => {
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mode = canvas.dataset.field || 'drift';
+  const seed = Number(canvas.dataset.seed || Math.floor(Math.random() * 99999));
+  const D = mode === 'cursor' ? 5 : 3.2; // CSS px between dots
+  let W = 0, H = 0, dpr = 1, cells = null, raf = 0, last = 0, visible = true;
+  const ptr = { x: -1e4, y: -1e4, sx: -1e4, sy: -1e4, on: false };
+  const NC = 28; // noise lattice size in CSS px
+
+  const setup = () => {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = canvas.clientWidth; H = canvas.clientHeight;
+    if (!W || !H) return;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    const cols = Math.ceil(W / D), rows = Math.ceil(H / D);
+    cells = new Float32Array(cols * rows * 3);
+    let n = 0;
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      cells[n++] = (i + 0.5 + (hash(i, j, seed + 1) - 0.5) * 0.9) * D;
+      cells[n++] = (j + 0.5 + (hash(i, j, seed + 2) - 0.5) * 0.9) * D;
+      let q = hash(i, j, seed + 3);
+      q = q * 0.6 + 0.4 * smooth(0.2, 0.8, vnoise(i / 2.3, j / 2.3, seed + 5));
+      cells[n++] = q;
+    }
+  };
+
+  const frame = (now) => {
+    raf = 0;
+    if (!cells) return;
+    const time = still ? 0 : now / 1000;
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    // Low-resolution cloud field for this frame, sampled bilinearly per dot.
+    const gx = Math.ceil(W / NC) + 2, gy = Math.ceil(H / NC) + 2, g = new Float32Array(gx * gy);
+    const drift = time * 0.06, sc = mode === 'cursor' ? 9 : 14;
+    for (let y = 0; y < gy; y++) for (let x = 0; x < gx; x++) g[y * gx + x] = fbm(x / sc + drift, y / sc - drift * 0.4, seed + 40);
+    ptr.sx += (ptr.x - ptr.sx) * 0.12; ptr.sy += (ptr.y - ptr.sy) * 0.12;
+    const R2 = Math.pow(Math.min(W, H) * 0.22, 2);
+    ctx.fillStyle = inkColor();
+    ctx.beginPath();
+    const r = mode === 'cursor' ? 1 : 0.8;
+    for (let n = 0; n < cells.length; n += 3) {
+      const x = cells[n], y = cells[n + 1];
+      const fx = x / NC, fy = y / NC, ix = fx | 0, iy = fy | 0, ux = fx - ix, uy = fy - iy, o = iy * gx + ix;
+      const cl = g[o] + (g[o + 1] - g[o]) * ux + (g[o + gx] - g[o]) * uy + (g[o] - g[o + 1] - g[o + gx] + g[o + gx + 1]) * ux * uy;
+      let t;
+      if (mode === 'cursor') {
+        t = 0.06 + (cl - 0.5) * 0.5;
+        const dx = x - ptr.sx, dy = y - ptr.sy;
+        t += 0.85 * Math.exp(-(dx * dx + dy * dy) / R2);
+      } else {
+        t = Math.pow(y / H, 1.5) * 1.05 + (cl - 0.5) * 1.3 - 0.05;
+      }
+      if (cells[n + 2] < t) ctx.rect(x - r, y - r, r * 2, r * 2);
+    }
+    ctx.fill();
+    const moving = !still && visible && (mode === 'drift' || Math.abs(ptr.x - ptr.sx) + Math.abs(ptr.y - ptr.sy) > 0.5 || ptr.on);
+    if (moving) raf = requestAnimationFrame((t) => { if (t - last > 33) { last = t; frame(t); } else { raf = requestAnimationFrame(frame); } });
+  };
+
+  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  setup();
+  if (mode === 'cursor' && still) { ptr.x = ptr.sx = W * 0.7; ptr.y = ptr.sy = H * 0.35; }
+  kick();
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) kick(); }).observe(canvas);
+  let rt = 0;
+  window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { setup(); kick(); }, 150); });
+  if (mode === 'cursor') {
+    const box = () => canvas.getBoundingClientRect();
+    window.addEventListener('pointermove', (e) => { const b = box(); ptr.x = e.clientX - b.left; ptr.y = e.clientY - b.top; ptr.on = true; kick(); });
+    document.addEventListener('pointerleave', () => { ptr.on = false; ptr.x = -1e4; ptr.y = -1e4; kick(); });
+  }
+  return kick;
 };
 
 // Pixel wordmark: rasterise the text in Pixelify Sans and redraw each pixel as a square dot.
@@ -201,8 +372,10 @@ const initWordmark = (canvas) => {
 
 export const initDots = () => {
   const plates = Array.from(document.querySelectorAll('canvas[data-stipple]'));
+  const banners = Array.from(document.querySelectorAll('canvas[data-banner]'));
+  const fields = Array.from(document.querySelectorAll('canvas[data-field]')).map(initField);
   const marks = Array.from(document.querySelectorAll('canvas[data-wordmark]')).map(initWordmark);
-  const repaint = () => plates.forEach(paintStipple);
+  const repaint = () => { plates.forEach(paintStipple); banners.forEach(paintBanner); };
   repaint();
 
   let timer = 0, lastW = window.innerWidth;
@@ -215,6 +388,7 @@ export const initDots = () => {
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     repaint();
     marks.forEach((m) => m());
+    fields.forEach((f) => f());
   });
 
   const btn = document.querySelector('[data-reseed]');

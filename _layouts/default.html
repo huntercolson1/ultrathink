@@ -3,7 +3,8 @@
 <head>
 {% include head.html %}
 </head>
-<body>
+<body class="opt-{{ site.dots_option }}{% if page.url == '/' %} is-home{% endif %}">
+  {% if site.dots_option == "cursor" %}<canvas class="field field--page" data-field="cursor" aria-hidden="true"></canvas>{% endif %}
   <a class="skip" href="#main">Skip to content</a>
   <div class="wrap">
     {% include header.html %}

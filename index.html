@@ -4,16 +4,25 @@ title: Hunter Colson — Medicine, Machine Learning, and Notes
 description: Medical student writing about medicine, software, and machine learning.
 permalink: /
 ---
-
-<section class="intro">
-  <p class="lede">{{ site.data.about.tagline }}</p>
+{% if site.dots_option == "drift" %}
+<section class="hero hero--drift">
+  <canvas class="field" data-field="drift" aria-hidden="true"></canvas>
+  <p class="hero__line">{{ site.data.about.tagline }}</p>
 </section>
-
-<canvas class="plate" data-stipple data-preset="fade" aria-hidden="true"></canvas>
+{% elsif site.dots_option == "cursor" %}
+<section class="hero hero--cursor">
+  <p class="hero__line">{{ site.data.about.tagline }}</p>
+</section>
+{% else %}
+<section class="hero hero--specimen">
+  <canvas class="specimen specimen--hero" data-banner="random" aria-hidden="true"></canvas>
+  <p class="hero__line">{{ site.data.about.tagline }}</p>
+</section>
+{% endif %}
 
 <section class="index">
   <div class="feed">
     {% assign recent_writing = site.posts | concat: site.tutorials | sort: "date" | reverse %}
-    {% for post in recent_writing limit:6 %}{% include entry.html post=post %}{% endfor %}
+    {% for post in recent_writing limit:8 %}{% include entry.html post=post %}{% endfor %}
   </div>
 </section>
