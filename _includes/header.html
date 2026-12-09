@@ -1,57 +1,15 @@
-<header class="pin-nav">
-  <div class="container c-header">
-    <a class="c-header__brand" href="{{ '/' | relative_url }}" aria-label="Ultrathink Home">
-      <!-- Logo -->
-      <img src="{{ '/assets/icons/ultrathink-mobius.png' | relative_url }}" alt="Ultrathink" class="c-header__logo" width="32" height="32">
-      <span class="c-header__brand-text u-text-mono">ULTRATHINK</span>
-    </a>
-
-    <nav class="c-nav" aria-label="Primary navigation">
-      <ul class="c-nav__list u-text-mono">
-        {% assign current_nav_url = page.url | default: '/' %}
-        {% if page.collection == 'posts' %}
-          {% assign current_nav_url = '/blog/' %}
-        {% elsif page.collection == 'tutorials' %}
-          {% assign current_nav_url = '/tutorials/' %}
-        {% endif %}
-        {% for item in site.data.nav %}
-        <li>
-          <a class="c-nav__link" href="{{ item.url | relative_url }}"{% if current_nav_url == item.url %} aria-current="page"{% endif %}>{{ item.title }}</a>
-        </li>
-        {% unless forloop.last %}
-        <li class="c-nav__separator" aria-hidden="true">/</li>
-        {% endunless %}
-        {% endfor %}
-      </ul>
-
-      <button class="c-nav__toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="nav-drawer">
-        <span class="u-sr-only">Open navigation menu</span>
-        <span class="c-nav__bars" aria-hidden="true">
-          <span class="c-nav__bar"></span>
-          <span class="c-nav__bar"></span>
-          <span class="c-nav__bar"></span>
-        </span>
-      </button>
-
-      <!-- Theme Toggle Button -->
-      <button class="c-theme-toggle" type="button" aria-label="Toggle dark mode" data-theme-toggle>
-        <!-- Sun icon (shown in dark mode) -->
-        <svg class="c-theme-toggle__icon c-theme-toggle__sun" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="5" />
-          <line x1="12" y1="1" x2="12" y2="3" />
-          <line x1="12" y1="21" x2="12" y2="23" />
-          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-          <line x1="1" y1="12" x2="3" y2="12" />
-          <line x1="21" y1="12" x2="23" y2="12" />
-          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-        </svg>
-        <!-- Moon icon (shown in light mode) -->
-        <svg class="c-theme-toggle__icon c-theme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-        </svg>
-      </button>
-    </nav>
-  </div>
+{% assign current_nav_url = page.url | default: '/' %}
+{% if page.collection == 'posts' %}{% assign current_nav_url = '/blog/' %}{% elsif page.collection == 'tutorials' %}{% assign current_nav_url = '/tutorials/' %}{% endif %}
+<header class="top">
+  <a class="top__brand" href="{{ '/' | relative_url }}" aria-label="Hunter Colson, home">
+    <canvas class="wordmark" data-wordmark="Hunter Colson" role="img" aria-label="Hunter Colson"></canvas>
+  </a>
+  <nav aria-label="Primary">
+    <ul class="top__nav caps">
+      {% for item in site.data.nav %}
+      <li><a href="{{ item.url | relative_url }}"{% if current_nav_url == item.url %} aria-current="page"{% endif %}>{{ item.title }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
 </header>
+<div class="rule" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>

@@ -1,61 +1,27 @@
 ---
 layout: default
-title: ULTRATHINK — Medicine, Machine Learning, and Notes
-description: Medical student working around medicine and machine learning.
+title: Hunter Colson — Medicine, Machine Learning, and Notes
+description: Medical student writing about medicine, software, and machine learning.
 permalink: /
 ---
 
-<section class="section home-lab" data-home-lab>
-  <div class="container stack home-lab__inner">
+<section class="intro">
+  <div>
+    <p class="crumb caps">Index <b>/ Hunter Colson</b></p>
+    <h1>Medicine, machines,<em>and notes.</em></h1>
+  </div>
+  <p class="lede">{{ site.data.about.tagline }}</p>
+</section>
 
-    <div class="home-hero-grid">
-      <header class="construct-hero stack">
-        <h1 class="u-text-display construct-hero__title" data-hero-scramble="ULTRA|THINK">
-          <span class="construct-hero__title-static">ULTRA<br>THINK</span>
-          <span class="construct-hero__title-overlay" aria-hidden="true"></span>
-        </h1>
-      </header>
+<figure class="plate">
+  <canvas class="plate__canvas" data-stipple data-preset="fade" aria-hidden="true"></canvas>
+  <figcaption class="plate__cap caps"><span>Fig. 1</span><span>Stipple, seed <output data-seed>7</output></span><button type="button" class="plate__btn caps" data-reseed>New seed</button></figcaption>
+</figure>
 
-      <div class="home-graph" data-home-graph aria-label="Loss landscape visualization">
-        <canvas class="home-graph__canvas" data-home-graph-canvas width="900" height="560"></canvas>
-      </div>
-    </div>
-
-    <div class="home-index stack">
-      <div class="home-index__header">
-        <h2 class="u-text-mono home-index__title">Latest</h2>
-      </div>
-
-      <div class="stack listing-feed" data-home-feed>
-        {% assign recent_writing = site.posts | concat: site.tutorials | sort: "date" | reverse %}
-        {% for post in recent_writing limit:4 %}
-        {% assign tag_index_url = '/blog/' %}
-        {% if post.collection == 'tutorials' %}
-          {% assign tag_index_url = '/tutorials/' %}
-        {% endif %}
-        <article class="stack listing-entry">
-          <div class="cluster listing-entry__meta">
-            <span class="u-text-mono listing-entry__date">{{ post.date | date: "%Y-%m-%d" }}</span>
-            {% if post.tags %}
-            <div class="cluster listing-entry__tags">
-              {% for tag in post.tags limit:2 %}
-              {% assign tag_clean = tag | downcase | strip %}
-              <a class="u-text-mono blog-tag-link"
-                href="{{ tag_index_url | relative_url }}?tag={{ tag_clean | uri_escape }}">#{{ tag_clean }}</a>
-              {% endfor %}
-            </div>
-            {% endif %}
-          </div>
-          <a href="{{ post.url | relative_url }}" class="listing-entry__link">
-            <h2 class="u-text-display listing-entry__title">{{ post.title }}</h2>
-          </a>
-          {% if post.subtitle or post.description or post.excerpt %}
-          <p class="u-text-mono listing-entry__summary">{{ post.subtitle | default: post.description | default: post.excerpt | strip_html | strip_newlines | truncate: 120 }}
-          </p>
-          {% endif %}
-        </article>
-        {% endfor %}
-      </div>
-    </div>
+<section class="index">
+  <h2 class="label caps">Latest</h2>
+  <div class="feed">
+    {% assign recent_writing = site.posts | concat: site.tutorials | sort: "date" | reverse %}
+    {% for post in recent_writing limit:6 %}{% include entry.html post=post %}{% endfor %}
   </div>
 </section>

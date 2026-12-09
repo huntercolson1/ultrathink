@@ -1,68 +1,25 @@
 ---
 layout: default
-title: Tutorials — Ultrathink
-description: Ultrathink tutorials and guides.
+title: Tutorials — Hunter Colson
+description: Hands-on tutorials by Hunter Colson.
 permalink: /tutorials/
 ---
 
-<section class="section listing-page">
-  <div class="container stack listing-shell">
-    <header class="stack listing-hero">
-      <h1 class="u-text-display listing-title">Tutorials</h1>
-    </header>
+<section class="intro intro--page">
+  <div>
+    <p class="crumb caps">Index <b>/ Tutorials</b></p>
+    <h1>Tutorials</h1>
+  </div>
+  <p class="lede">Hands-on guides you can work through step by step.</p>
+</section>
+<canvas class="strip" data-stipple data-preset="strip" data-seed="21" aria-hidden="true"></canvas>
 
-    <details class="blog-tags" data-tag-panel>
-      <summary class="u-text-mono blog-tags__toggle">
-        <span>Filter</span>
-        <span class="blog-tags__summary" data-tag-summary></span>
-      </summary>
-      <div class="blog-tags__body">
-        <button class="tag-pill tag-pill--ghost" type="button" data-tag-clear>Clear</button>
-        <div class="blog-tags__sort" role="group" aria-label="Sort tags">
-          <button class="tag-pill is-active" type="button" data-tag-sort="count" aria-pressed="true">Popular</button>
-          <button class="tag-pill" type="button" data-tag-sort="alpha" aria-pressed="false">A–Z</button>
-        </div>
-        <ul class="blog-tags__list" data-tag-list role="list"></ul>
-      </div>
-    </details>
-
-    <div class="blog-feed listing-feed" id="blog-feed">
-      {% if site.tutorials.size > 0 %}
-      {% for tutorial in site.tutorials %}
-      {% assign normalized_tags = "" %}
-      {% if tutorial.tags %}
-      {% capture normalized_tags %}
-      {% for tag in tutorial.tags %}
-      {{ tag | downcase | strip }}{% unless forloop.last %}|{% endunless %}
-      {% endfor %}
-      {% endcapture %}
-      {% endif %}
-      <article class="stack listing-entry"
-        data-blog-post data-tags="{{ normalized_tags | strip | strip_newlines }}" data-published="{{ tutorial.date | date_to_xmlschema }}">
-        <div class="cluster listing-entry__meta">
-          <span class="u-text-mono listing-entry__date">{{ tutorial.date | date: "%Y-%m-%d" }}</span>
-          {% if tutorial.tags %}
-          <div class="cluster listing-entry__tags">
-            {% for tag in tutorial.tags limit:2 %}
-            {% assign tag_clean = tag | downcase | strip %}
-            <a class="u-text-mono blog-tag-link"
-              href="{{ '/tutorials/' | relative_url }}?tag={{ tag_clean | uri_escape }}">#{{ tag_clean }}</a>
-            {% endfor %}
-          </div>
-          {% endif %}
-        </div>
-        <a href="{{ tutorial.url | relative_url }}" class="listing-entry__link">
-          <h2 class="u-text-display listing-entry__title">{{ tutorial.title }}</h2>
-        </a>
-        {% if tutorial.subtitle or tutorial.description %}
-        <p class="u-text-mono listing-entry__summary">{{ tutorial.subtitle | default: tutorial.description }}</p>
-        {% endif %}
-      </article>
-      {% endfor %}
-      <p class="u-text-mono blog-feed__empty listing-empty" data-blog-empty role="status" hidden>No tutorials match this tag.</p>
-      {% else %}
-      <p class="u-text-mono listing-empty">Tutorials coming soon.</p>
-      {% endif %}
-    </div>
+<section class="index">
+  {% include tag-filter.html %}
+  <div class="feed" id="blog-feed">
+    {% if site.tutorials.size > 0 %}
+    {% for tutorial in site.tutorials %}{% include entry.html post=tutorial %}{% endfor %}
+    <p class="empty" data-blog-empty role="status" hidden>No tutorials match this tag.</p>
+    {% else %}<p class="empty">Tutorials coming soon.</p>{% endif %}
   </div>
 </section>

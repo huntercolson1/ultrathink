@@ -1,25 +1,18 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
-
+<html lang="en">
 <head>
 {% include head.html %}
 </head>
-
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <div class="main-shell">
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="wrap">
     {% include header.html %}
-    {% include drawer.html %}
-
     <main id="main" tabindex="-1">
       {{ content }}
     </main>
-
     {% include footer.html %}
   </div>
-
   {% assign asset_version = site.time | date: "%s" %}
   <script type="module" src="{{ '/js/main.js' | relative_url }}?v={{ asset_version }}"></script>
 </body>
-
 </html>
