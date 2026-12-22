@@ -1,13 +1,13 @@
 /* One size of type, two weights, one step, two columns. Colour belongs to the
-   drawings. */
+   drawings; the paper and ink are only warm. */
 
 :root {
   color-scheme: light dark;
-  --paper: #fff;
-  --ink: #000;
-  --mute: #707070;
-  --rest: #949494;
-  --tint: #000;
+  --paper: #faf6ec;
+  --ink: #1f1a15;
+  --mute: #716858;
+  --rest: #948b7c;
+  --tint: #1f1a15;
 
   /* A line of type. Every vertical gap is a half, one, two, three or four. */
   --step: 26px;
@@ -22,10 +22,10 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --paper: #000;
-    --ink: #fff;
-    --mute: #949494;
-    --rest: #5e5e5e;
-    --tint: #fff;
+    --ink: #f6eddc;
+    --mute: #a0937f;
+    --rest: #665b4c;
+    --tint: #f6eddc;
   }
 }
 
@@ -33,7 +33,7 @@
    light. --tint is the same colour, made readable on the page below. */
 .water {
   --ground: #00e;
-  --on: #fff;
+  --on: #faf6ec;
   --dot: #7a7aff;
   --disc: #fff3b8;
   --mark: stroke;
@@ -53,7 +53,7 @@
   --ground: #ff4f00;
   --on: #000;
   --dot: #000;
-  --disc: #fff;
+  --disc: #faf6ec;
   --tint: #c23c00;
 }
 
