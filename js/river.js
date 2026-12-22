@@ -49,6 +49,125 @@ export const placeStones = (discs, page) => {
   });
 };
 
+// The incoming stream and the fully developed river use the same current.
+const current = (flow, solid, n, x, y) => {
+  let u = 1;
+  let v = 0;
+  for (let s = 0, end = n * 4; s < end; s += 4) {
+    const dx = x - solid[s];
+    const dy = y - solid[s + 1];
+    const round = solid[s + 2];
+    const square = Math.max(dx * dx + dy * dy, round);
+    // The bend is undone downstream, where the wake fills in behind.
+    const fade = dx > 0 ? 1 / (1 + dx * dx * solid[s + 3]) : 1;
+    const pull = (round / (square * square)) * fade;
+    u -= pull * (dx * dx - dy * dy);
+    v -= pull * 2 * dx * dy;
+  }
+  flow[0] = u;
+  flow[1] = v;
+};
+
+const shore = ({ narrow, right, bottom, width }, x, y) => {
+  if (narrow) return y > bottom + 110 ? 1 : ease(bottom + 6, bottom + 110, y);
+  const edge = right + Math.min(width * 0.14, 200);
+  if (x >= edge + 60) return 1;
+  return ease(right, edge, x - 30 + 30 * Math.sin(y * 0.006 + 1));
+};
+
+// Before the first eddy, each new dot follows the same path as its
+// predecessor. Trace just that stretch once, one segment per dot. Sliding
+// along those segments starts the flow without waiting for the downstream
+// history, even if the worker hasn't loaded yet.
+export const makeInlet = (page, discs) => {
+  const { narrow, width, height, right, bottom, color } = page;
+  const start = narrow ? 0 : right;
+  const length = Math.min(1024, (width - start) * (narrow ? 0.3 : 0.35));
+  const end = start + length;
+  const mesh = new Float64Array(discs.length * 4);
+  const flow = [0, 0];
+  const steps = Math.ceil((end + 20) / STEP) + 24;
+  const lines = Math.ceil((height * 1.3 + 120) / LINE);
+  const segments = new Float32Array(lines * steps * 4);
+  let n = 0;
+  const marks = new Float32Array(lines * steps * RIVER_STRIDE);
+  let steadyCount = 0;
+  const trace = () => {
+    n = 0;
+    steadyCount = 0;
+    discs.forEach(({ x, y, r }, i) => {
+      const radius = r + GAP;
+      mesh.set([x, y, radius * radius, 1 / (radius * 2.5) ** 2], 4 * i);
+    });
+    for (let line = 0; line < lines; line += 1) {
+      let x = -20;
+      let y = (line + 0.5) * LINE - height * 0.15 - 60;
+      if (narrow && y < bottom - 80) continue;
+      for (let step = 0; step < steps && x < end; step += 1) {
+        current(flow, mesh, discs.length, x, y);
+        if (flow[0] < 0.05) break;
+        const dx = flow[0] * STEP;
+        const dy = flow[1] * STEP;
+        if (x + dx > start && y >= -12 && y < height + 12) {
+          segments[n++] = x;
+          segments[n++] = y;
+          segments[n++] = dx;
+          segments[n++] = dy;
+        }
+        x += dx;
+        y += dy;
+      }
+    }
+  };
+  trace();
+  return (age, river) => {
+    // Keep the stream attached to a stone dragged during startup.
+    if (discs.some(({ x, y }, i) => mesh[i * 4] !== x || mesh[i * 4 + 1] !== y)) trace();
+    // Keep each frame below one full dot spacing to avoid an apparently
+    // stationary grid on a 60 Hz display.
+    const phase = (age * 18) % 1;
+    // As the live wave reaches each position, it replaces the incoming
+    // stream there. Use the same feather as the wave so no boundary pops.
+    const front = river?.front ?? start;
+    const feather = (width - start) * 0.32;
+    if (river && (river.front == null || front >= end + feather)) return null;
+    // On wide displays, once the inlet is established only change the
+    // interpolation uniform until the worker starts sending live positions.
+    if (!river && steadyCount) return { marks, count: steadyCount, reuse: true, back: phase };
+    const steady = !river && age >= 0.55;
+    const reach = end - length * (narrow ? 0.5 : 0.32) * (1 - Math.min(1, age / 0.55)) ** 3;
+    let d = 0;
+    for (let k = 0; k < n; k += 4) {
+      const x = segments[k] + (steady ? 0 : phase * segments[k + 2]);
+      const y = segments[k + 1] + (steady ? 0 : phase * segments[k + 3]);
+      if (x <= start || x >= reach || x <= front - feather) continue;
+      const fade = ease(reach, reach - length * 0.4, x);
+      const overtaken = ease(front, front - feather, x);
+      const size = 2.3 * shore(page, x, y) * fade * Math.sqrt(1 - overtaken * overtaken);
+      if (size <= 0) continue;
+      marks[d] = x;
+      marks[d + 1] = y;
+      marks[d + 2] = size;
+      marks[d + 3] = size;
+      marks[d + 5] = 1;
+      marks[d + 6] = color.dot[0];
+      marks[d + 7] = color.dot[1];
+      marks[d + 8] = color.dot[2];
+      marks[d + STRIDE] = steady ? x + segments[k + 2] : x;
+      marks[d + STRIDE + 1] = steady ? y + segments[k + 3] : y;
+      d += RIVER_STRIDE;
+    }
+    if (steady) steadyCount = d / RIVER_STRIDE;
+    if (!river) return { marks, count: d / RIVER_STRIDE, back: steady ? phase : 0 };
+    const used = river.count * RIVER_STRIDE;
+    // The visible prefix occupies only part of the worker buffer during
+    // the entrance. Append there, never overwrite any simulated marks.
+    if (used + d > river.marks.length) return null;
+    river.marks.set(marks.subarray(0, d), used);
+    return { ...river, count: river.count + d / RIVER_STRIDE };
+  };
+};
+
 export const makeRiver = ({ discs, still, budget = 5 }) => {
   let page = null;
   let stones = [];
@@ -72,6 +191,7 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
   let flush = 0;
   let filling = 0;
   let arrival = 1;
+  let rush = false;
   let clock = 0;
   let finger = null;
   const scene = { marks: new Float32Array(), stride: RIVER_STRIDE, slow: true };
@@ -91,22 +211,10 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
     });
   };
 
-  // Speed of the water at (x, y): the steady current, bent round each stone,
-  // plus the spin of every eddy and of its mirror image inside its own stone.
   const flowAt = (x, y, skip) => {
-    let u = 1;
-    let v = 0;
-    for (let s = 0, end = stones.length * 4; s < end; s += 4) {
-      const dx = x - solid[s];
-      const dy = y - solid[s + 1];
-      const round = solid[s + 2];
-      const square = Math.max(dx * dx + dy * dy, round);
-      // The bend is undone downstream, where the wake fills in behind.
-      const fade = dx > 0 ? 1 / (1 + dx * dx * solid[s + 3]) : 1;
-      const pull = (round / (square * square)) * fade;
-      u -= pull * (dx * dx - dy * dy);
-      v -= pull * 2 * dx * dy;
-    }
+    current(flow, solid, stones.length, x, y);
+    let u = flow[0];
+    let v = flow[1];
     for (let e = 0, end = eddies.length * 4; e < end; e += 4) {
       if (e === skip) continue;
       const dx = x - whirl[e];
@@ -202,29 +310,31 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
         k = i * 2;
         continue;
       }
-      if (spot[k] > end) continue;
+      const x0 = spot[k];
+      const y0 = spot[k + 1];
+      if (x0 > end) continue;
       // Out of sight, dots move every other tick and twice as far. Which ticks
       // depends on when a dot was born, so all are level when they come into view.
-      const hidden = i < plain && (spot[k] < left || spot[k + 1] < top || spot[k + 1] > foot);
+      const hidden = i < plain && (x0 < left || y0 < top || y0 > foot);
       if (hidden && (Math.floor(i / lines) + clock) % 2 === 0) continue;
       const stride = hidden ? STEP * 2 : STEP;
       // Against a stone the water turns too sharply to be read off.
       let near = -1;
       for (let s = 0; s < stones.length; s += 1) {
-        const dx = spot[k] - solid[s * 4];
-        const dy = spot[k + 1] - solid[s * 4 + 1];
+        const dx = x0 - solid[s * 4];
+        const dy = y0 - solid[s * 4 + 1];
         if (dx * dx + dy * dy < solid[s * 4 + 2] * 1.69) near = s;
       }
-      if (near >= 0) flowAt(spot[k], spot[k + 1], -1);
-      else readFlow(spot[k], spot[k + 1]);
+      if (near >= 0) flowAt(x0, y0, -1);
+      else readFlow(x0, y0);
       // Leaning on the previous speed keeps dots circling an eddy; without it
       // every turn throws them slightly outward and the eddies empty.
       const u = was[k] === 0 ? flow[0] : was[k];
       const v = was[k] === 0 ? flow[1] : was[k + 1];
       was[k] = flow[0];
       was[k + 1] = flow[1];
-      let x = spot[k] + (1.5 * flow[0] - 0.5 * u) * stride;
-      let y = spot[k + 1] + (1.5 * flow[1] - 0.5 * v) * stride;
+      let x = x0 + (1.5 * flow[0] - 0.5 * u) * stride;
+      let y = y0 + (1.5 * flow[1] - 0.5 * v) * stride;
       for (let s = 0; near >= 0 && s < stones.length; s += 1) {
         const dx = x - solid[s * 4];
         const dy = y - solid[s * 4 + 1];
@@ -247,12 +357,12 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
       }
       if (owner[i] >= 0) {
         // The short way round from the last heading.
-        const turn = Math.atan2(y - spot[k + 1], x - spot[k]);
+        const turn = Math.atan2(y - y0, x - x0);
         heading[i] = turn - Math.round((turn - headed[i]) / (Math.PI * 2)) * Math.PI * 2;
       }
       spot[k] = x;
       spot[k + 1] = y;
-      dye[i] *= 0.9988;
+      if (owner[i] >= 0) dye[i] *= 0.9988;
     }
     // One new dot on every line; the oldest dots are the ones replaced.
     for (let line = 0; line < lines; line += 1) {
@@ -295,23 +405,21 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
 
   // Only dots that can be seen are handed over to be painted.
   const draw = () => {
-    const { width, height, narrow, right, bottom, color, shapes } = page;
+    const { width, height, narrow, right, color, shapes } = page;
     const { marks } = scene;
     const [r, g, b] = color.dot;
-    const shore = right + Math.min(width * 0.14, 200);
     const start = narrow ? 0 : right;
     const front = start + (width - start) * ease(0, 1, arrival) * 1.32;
     const feather = (width - start) * 0.32;
+    scene.front = front;
     const forms = shapes.map((shape) => SHAPES[shape]);
     let d = 0;
     for (let i = 0, k = 0; i < count; i += 1, k += 2) {
       const x = spot[k];
       const y = spot[k + 1];
       if (x < -8 || x > width + 8 || y < -8 || y > height + 8) continue;
-      let show = 1;
-      if (narrow) show = y > bottom + 110 ? 1 : ease(bottom + 6, bottom + 110, y);
-      else if (x <= right) continue;
-      else if (x < shore + 60) show = ease(right, shore, x - 30 + 30 * Math.sin(y * 0.006 + 1));
+      if (!narrow && x <= right) continue;
+      let show = shore(page, x, y);
       if (arrival < 1) show *= ease(front, front - feather, x);
       if (show <= 0) continue;
       const stain = owner[i] >= 0 ? dye[i] : 0;
@@ -346,9 +454,11 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
   };
 
   scene.layout = (now) => {
+    const fresh = !page;
     const same = page && page.width === now.width && page.height === now.height;
     page = now;
     if (same) return;
+    arrival = !still && (fresh || (filling > 0 && arrival < 1)) ? 0 : 1;
     const { width, height } = page;
     placeStones(discs, page);
     stones = discs.map((disc, i) => ({ disc, r: disc.r + GAP, wait: i * 60, side: i % 2 ? 1 : -1, pour: 0 }));
@@ -383,10 +493,9 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
     filling = Math.round(steps * 1.1);
     // The first rows will be replaced before a single one can be seen.
     first = (filling - steps) * lines;
-    arrival = 1;
   };
 
-  scene.begin = () => { if (!still) arrival = 0; };
+  scene.begin = () => { rush = !still; };
 
   scene.touch = (x, y, dx, dy, distance = Math.hypot(dx, dy)) => {
     pace = Math.min(pace + distance * 0.5, 60);
@@ -414,8 +523,8 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
       // hundreds of pixels per frame, or finish in a single frame on a phone.
       scene.same = filling > 0;
       if (scene.same) return true;
-      if (arrival < 1) pace = Math.max(pace, 60);
-      else {
+      if (arrival < 1 && rush) pace = Math.max(pace, 60);
+      if (arrival === 1) {
         draw();
         return true;
       }
@@ -427,9 +536,10 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
       pace = 60;
     }
     // The front travels on the display clock. Dots behind it are already
-    // moving at the regular speed. Re-entry and resizing skip the entrance.
+    // moving at the regular speed. Reloads blend directly into the drift
+    // without replaying the first visit's rush.
     let changed = Boolean(finger) || seconds === 0 || arrival < 1;
-    if (arrival < 1) arrival = Math.min(arrival + seconds / 0.55, 1);
+    if (arrival < 1) arrival = Math.min(arrival + seconds / (rush ? 0.55 : 0.24), 1);
     if (finger) {
       const { x, y, dx, dy } = finger;
       const push = Math.min(Math.hypot(dx, dy), 30) / 30;

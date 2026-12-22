@@ -13,23 +13,41 @@ export const advance = (scene, { page, begin, touch, press, stir, finish, second
 
 // Keep input, links and the stones on the page. Send the more expensive water
 // simulation to a worker. Transfer the same buffer back and forth, never copy it.
-export const background = (makeScene, place, stride) => ({ discs, still, render, host }) => {
+export const background = (makeScene, place, stride, makeInlet) => ({ discs, still, render, host }) => {
   let worker;
+  let local;
   try {
-    worker = new window.Worker(new window.URL('./flow-worker.js?v=3', import.meta.url), {
+    worker = new window.Worker(new window.URL('./flow-worker.js?v=4', import.meta.url), {
       type: 'module', name: host.dataset.drawing
     });
   } catch {
-    return makeScene({ discs, still });
+    local = makeScene({ discs, still });
   }
 
   let page;
-  let local;
   let pending;
   let inFlight;
   let moving = false;
   let elapsed = 0;
   let marks;
+
+  let inlet;
+  let waiting = false;
+  let age = 0;
+  const showInlet = () => {
+    inlet ??= makeInlet(page, discs);
+    render(inlet(age));
+  };
+
+  const present = (data) => {
+    waiting = false;
+    if (inlet) {
+      const mixed = inlet(age, data);
+      if (mixed) return render(mixed);
+      inlet = null;
+    }
+    render(data);
+  };
 
   const fallback = () => {
     worker.terminate();
@@ -38,23 +56,31 @@ export const background = (makeScene, place, stride) => ({ discs, still, render,
     inFlight = null;
   };
 
-  worker.onerror = fallback;
-  worker.onmessage = ({ data }) => {
+  const receive = ({ data }) => {
     if (!data) return fallback();
     inFlight = null;
     moving = data.moving;
     marks = data.marks;
     scene.calm = data.calm;
     // A resize or theme change may have superseded this frame.
-    if (!pending?.page && !data.same) render(data);
+    if (!pending?.page && !data.same) present(data);
   };
+
+  if (worker) {
+    worker.onerror = fallback;
+    worker.onmessage = receive;
+  }
 
   const scene = {
     stride,
     slow: Boolean(place),
     same: true,
     layout(next) {
-      if (page?.width !== next.width || page.height !== next.height) place?.(discs, next);
+      const resized = page?.width !== next.width || page.height !== next.height;
+      if (resized) place?.(discs, next);
+      // Begin immediately on a fresh page. A resize keeps its old canvas.
+      waiting = !still && Boolean(makeInlet) && (!page || waiting);
+      inlet = inlet && !resized ? makeInlet(next, discs) : null;
       page = next;
       (pending ??= {}).page = next;
     },
@@ -69,9 +95,12 @@ export const background = (makeScene, place, stride) => ({ discs, still, render,
     press(...args) { (pending ??= {}).press = args; },
     stir(i) { (pending ??= {}).stir = i; },
     step(seconds) {
+      // The inlet runs on the display clock, even during a long worker step.
+      if (inlet) age += seconds;
+      elapsed = Math.min(elapsed + seconds, 1 / 30);
+      if (waiting && (inFlight || local)) showInlet();
       // At most one frame in flight. A slow frame must never build up a
       // backlog of old pointer positions.
-      elapsed = Math.min(elapsed + seconds, 1 / 30);
       if (inFlight) return true;
       if (!moving && !pending && !discs.some(isMoving)) {
         elapsed = 0;
@@ -83,11 +112,12 @@ export const background = (makeScene, place, stride) => ({ discs, still, render,
       if (local) {
         moving = advance(local, frame);
         scene.calm = local.calm;
-        if (!local.same) render(local);
+        if (!local.same) present(local);
         return moving;
       }
       worker.postMessage({ ...frame, discs, still, marks }, marks ? [marks.buffer] : []);
       inFlight = frame;
+      if (waiting) showInlet();
       return true;
     }
   };

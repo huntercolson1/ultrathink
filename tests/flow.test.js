@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { background } from '../js/flow.js';
-import { makeRiver, placeStones, RIVER_STRIDE } from '../js/river.js';
+import { makeRiver, placeStones, RIVER_STRIDE, makeInlet } from '../js/river.js';
 
 // Use the real worker handler, including transfer/detachment, but decide when
 // each reply arrives. A busy worker must not queue a frame per pointer event.
@@ -36,7 +36,7 @@ const options = {
   discs: [{ x: 0, y: 0, vx: 0, vy: 0, held: false }], still: true,
   host: { dataset: { drawing: 'river' } }, render: (frame) => frames.push(frame)
 };
-const make = background(makeRiver, placeStones, RIVER_STRIDE);
+const make = background(makeRiver, placeStones, RIVER_STRIDE, makeInlet);
 const view = make(options);
 view.layout(page);
 assert.ok(options.discs[0].r > 0, 'links have geometry before the worker finishes');
@@ -63,7 +63,51 @@ await reply();
 const fallback = make(options);
 fallback.layout(page);
 fallback.step(0);
+sent = undefined;
 worker.onerror();
 for (let i = 0; i < 300 && fallback.step(1 / 60); i += 1) { /* settle */ }
 assert.ok(frames.at(-1).marks.length > 0 && frames.at(-1).count > 1000);
+
+// Withhold the worker reply for a full second on a 4K display. Real marks
+// must already be moving before any reply and the settled inlet should need
+// no new GPU uploads. Keep pointer input queued until the worker is ready.
+const large = { ...page, width: 3840, height: 2160, narrow: false, right: 396 };
+const opening = [];
+const early = make({
+  ...options, still: false,
+  render: ({ marks, count, reuse, back }) => {
+    assert.ok(count > 0 && count * RIVER_STRIDE <= marks.length);
+    opening.push({ x: marks[0], count, reuse, back });
+  }
+});
+early.layout(large);
+early.begin();
+early.step(0);
+assert.equal(opening.length, 1);
+assert.ok(opening[0].count > 1000, 'the first paint has a visible current');
+const request = sent;
+for (let frame = 0; frame < 60; frame += 1) early.step(1 / 60);
+assert.equal(opening.length, 61);
+assert.notEqual(opening[0].x, opening[1].x);
+assert.ok(opening.at(-1).reuse);
+assert.notEqual(opening.at(-1).back, opening.at(-2).back);
+assert.equal(sent, request, 'painting the inlet never queues another job');
+early.touch(640, 320, 15, 0);
+early.layout(page);
+early.step(0);
+const resized = opening.at(-1);
+assert.ok(resized.count < opening[0].count);
+worker.onmessage({ data: { marks: new Float32Array(), same: false, moving: true } });
+assert.equal(opening.at(-1), resized, 'the previous size cannot replace the inlet');
+sent = undefined;
+early.step(1 / 60);
+assert.deepEqual(sent.touch, [640, 320, 15, 0, 15]);
+
+// A wave that has crossed the inlet uses the original frame unchanged.
+const inlet = makeInlet(page, options.discs);
+const wave = { count: 1, marks: new Float32Array(2000 * RIVER_STRIDE), front: 10 };
+wave.marks[0] = 7;
+assert.ok(inlet(0, wave).count > wave.count);
+assert.equal(wave.marks[0], 7);
+assert.equal(inlet(0, { ...wave, front: page.width }), null);
 console.log('flow: all passed');
