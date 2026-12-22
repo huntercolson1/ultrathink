@@ -58,7 +58,7 @@ bundle exec jekyll build
 
 The site is a home page plus the posts it lists. `/blog/`, `/tutorials/` and
 `/about/` redirect home. Type is the system font at one size; colour belongs to
-the drawings.
+the drawings, except the red that signs an essay.
 
 ## The idea
 
@@ -119,7 +119,8 @@ Colours held for essays that earn them. They are not in the stylesheet until the
 - Nothing imitates a hand. The one hand-drawn thing is the mark that signs each
   essay, an H and a C sharing a stroke. The movement is Hunter's, kept in
   `tools/mark.json`, with the tremor smoothed; only the grain is computed. It
-  appears nowhere else. A sketch in an essay would have to be a real one too.
+  appears nowhere else, and neither does its red (`--seal`), the vermilion of the
+  seal a Japanese painter presses on finished work. A sketch in an essay would have to be a real one too.
 - The frame never varies: type, spacing, columns, where the title sits. The
   drawing always does: subject, colours, mark and physics.
 - One drawing to a page, then writing.
