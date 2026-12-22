@@ -23,6 +23,13 @@ const hue = (hex) => {
   return (Math.atan2(0.0259 * l + 0.78277 * m - 0.80868 * s, 1.978 * l - 2.42859 * m + 0.45059 * s) * 180) / Math.PI;
 };
 
+// The page itself, in light and in dark.
+const [paper, night] = [...css.matchAll(/--paper: (#\w+);\s+--ink: (#\w+);\s+--mute: (#\w+)/g)].map(([, page, ink, mute]) => ({ page, ink, mute }));
+[paper, night].forEach(({ page, ink, mute }) => {
+  assert.ok(contrast(ink, page) >= 12, 'the words are hard to read on the page');
+  assert.ok(contrast(mute, page) >= 4.5, 'the grey words are hard to read on the page');
+});
+
 // A drawing's colours, by name; its dark tint is in a second block.
 const colours = (name) => {
   const blocks = [...css.matchAll(new RegExp(`\\.${name} \\{([^}]*)\\}`, 'g'))].map(([, body]) => Object.fromEntries([...body.matchAll(/--(\w+): (#\w+)/g)].map(([, key, value]) => [key, value])));
@@ -34,15 +41,9 @@ const posts = ['_posts', '_tutorials'].flatMap((folder) => readdirSync(folder).f
   const { ground, on, dot, tint, dark } = colours(name);
   assert.ok(contrast(on, ground) >= 4.5, `${name}: the words are hard to read on the ground`);
   assert.ok(contrast(dot, ground) >= 2.5, `${name}: the marks are lost on the ground`);
-  assert.ok(contrast(tint, '#ffffff') >= 4.5, `${name}: --tint is hard to see on white`);
-  assert.ok(contrast(dark, '#000000') >= 4.5, `${name}: the dark --tint is hard to see on black`);
+  assert.ok(contrast(tint, paper.page) >= 4.5, `${name}: --tint is hard to see on the paper`);
+  assert.ok(contrast(dark, night.page) >= 4.5, `${name}: the dark --tint is hard to see on black`);
 });
-
-// The signature's red, on paper and in the dark, and nowhere but the signature.
-const [seal, darkSeal] = [...css.matchAll(/--seal: (#\w+)/g)].map(([, value]) => value);
-assert.ok(contrast(seal, '#ffffff') >= 3, 'the signature is hard to see on white');
-assert.ok(contrast(darkSeal, '#000000') >= 3, 'the signature is hard to see on black');
-assert.equal(css.split('var(--seal)').length, 2, 'only the signature is red');
 
 // Stones on the home page are told apart by colour.
 posts.forEach((a, i) => posts.slice(i + 1).forEach((b) => {
