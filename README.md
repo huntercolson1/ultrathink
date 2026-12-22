@@ -76,7 +76,7 @@ the drawings.
 | Page | What it is | Mark | Where the colours come from |
 | --- | --- | --- | --- |
 | Home (`river.js`) | Water passing stones. Each stone is an essay and bleeds its colour and mark into the river. | dots | White, black, and whatever the essays bring |
-| Hallucinations (`water.js`) | The reflection, upside down, of a paper that is not there. Splash it and a different paper appears. | strokes | `#0000ee`, the web's blue for a link nobody has opened |
+| Hallucinations (`water.js`) | The reflection, upside down, of a paper that is not there. Splash it and a different paper appears; splash it again and it is the moon. | strokes | `#0000ee`, the web's blue for a link nobody has opened |
 | Logistic regression (`descent.js`) | A sun walking downhill by gradient descent, every step still showing. The hill is the workbook's own error curve, from its 150 samples. | cells | The workbook's yellow (current values) and red (next values), at full strength |
 | 404 (`compass.js`) | Compass needles that would all point at the link home, and a magnet that misleads the ones near it. Drag it away and they recover. | needles | Safety orange, worn so that lost people can be found |
 

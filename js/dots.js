@@ -6,7 +6,9 @@
 import { isMoving, moveDiscs } from './weight.js';
 
 // Nine numbers per mark: x, y, width, height, angle, roundness (0 is square,
-// 1 is fully round), red, green, blue.
+// 1 is fully round), red, green, blue. A round stroke that carries on into the
+// next one adds 2 if it is joined on its left and 4 on its right: both are cut
+// at the same pixel, so that a line made of many strokes shows no joints.
 export const STRIDE = 9;
 
 const VERTEX = `
@@ -20,12 +22,20 @@ varying vec2 reach;
 varying vec2 turn;
 varying float corner;
 varying float side;
+varying vec2 cut;
 void main() {
   gl_Position = vec4(place.x / size.x * 2. - 1., 1. - place.y / size.y * 2., 0., 1.);
   reach = place.zw * ratio * .5;
   turn = vec2(cos(form.x), sin(form.x));
-  corner = min(reach.x, reach.y) * form.y;
+  corner = min(reach.x, reach.y) * min(form.y, 1.);
   side = place.z > 0. ? length(reach) * 2. + 2. : 0.;
+  float joined = floor(max(form.y - 1., 0.) * .5 + .25);
+  float along = (place.z - place.w) * .5 * turn.x;
+  cut = vec2(-1e5, 1e5);
+  if (mod(joined, 2.) > .5) cut.x = floor((place.x - along) * ratio + .31);
+  if (joined > 1.5) cut.y = floor((place.x + along) * ratio + .31);
+  // On a slope, a stroke cut upright reaches further up and down.
+  if (joined > .5) side = max(side, (abs(along * turn.y) + reach.y / ratio) / max(turn.x, .1) * ratio * 2. + 2.);
   gl_PointSize = side;
   color = tint;
 }`;
@@ -37,9 +47,14 @@ varying vec2 reach;
 varying vec2 turn;
 varying float corner;
 varying float side;
+varying vec2 cut;
 void main() {
+  if (gl_FragCoord.x < cut.x || gl_FragCoord.x > cut.y) discard;
   vec2 at = (gl_PointCoord - .5) * side;
-  at = abs(vec2(at.x * turn.x + at.y * turn.y, at.y * turn.x - at.x * turn.y));
+  at = vec2(at.x * turn.x + at.y * turn.y, at.y * turn.x - at.x * turn.y);
+  // Past a joint the next stroke carries on, so there is no end to round off.
+  if (at.x < 0. ? cut.x > -1e4 : cut.y < 1e4) at.x = 0.;
+  at = abs(at);
   vec2 past = at - reach + corner;
   float beyond = length(max(past, 0.)) + min(max(past.x, past.y), 0.) - corner;
   float ink = clamp(.5 - beyond, 0., 1.) * min(min(reach.x, reach.y) * 2., 1.);

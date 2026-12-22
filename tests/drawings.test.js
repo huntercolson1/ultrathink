@@ -51,8 +51,26 @@ settle(water, 'water');
 assert.notDeepEqual(lit(), first, 'a splash changes the reflection');
 finite(water, 'water');
 
-// Every paper stays inside its own margins.
-for (let sheet = 0; sheet < 5; sheet += 1) {
+// Water squeezes its lines but never folds them over each other, and a line made
+// of many strokes has no gaps in it.
+water.press(420, 480);
+for (let i = 0; i < 40; i += 1) {
+  water.step(1 / 60);
+  const strokes = [];
+  for (let k = 0; k < water.count * STRIDE; k += STRIDE) {
+    const [x, y, length, thick, angle, ends] = water.marks.subarray(k, k + 6);
+    const half = ((length - thick) / 2) * Math.cos(angle);
+    assert.ok(Math.abs(angle) < Math.PI / 2, 'no stroke runs backwards');
+    if (x - half <= 430 && x + half > 430) strokes.push([y + Math.tan(angle) * (430 - x), thick, ends]);
+  }
+  strokes.sort(([a], [b]) => a - b);
+  assert.ok(strokes.length > 20, 'every line crosses the page');
+  strokes.slice(1).forEach(([y], n) => assert.ok(y - strokes[n][0] > 0.2, `lines ${n} and ${n + 1} touch`));
+}
+settle(water, 'water');
+
+// Every answer stays inside the page's margins.
+for (let sheet = 0; sheet < 6; sheet += 1) {
   water.press(420, 480);
   settle(water, 'water');
   for (let i = 0; i < water.count * STRIDE; i += STRIDE) {
