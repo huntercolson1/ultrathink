@@ -61,6 +61,8 @@ export const makeDescent = ({ discs: [sun] }) => {
   let speed = new Float32Array();
   let tone = new Float32Array();
   let goal = new Float32Array();
+  let earth = new Float32Array();
+  let luck = new Float32Array();
   let prints = [];
   let from = 0;
   let to = 0;
@@ -116,18 +118,20 @@ export const makeDescent = ({ discs: [sun] }) => {
   // How dark each spot is: the hill, plus a crescent for every print.
   const expose = () => {
     const spots = prints.map((x) => rest(x));
+    const rim = sun.r - cell * 0.6;
     for (let i = 0, k = 0; i < tone.length; i += 1, k += 2) {
-      const x = home[k];
-      const y = home[k + 1];
-      const under = y - ground(x);
-      let shade = 0;
-      if (under > 0) shade = 0.95 * Math.exp(-under / (page.height * 0.5));
-      else {
-        for (let p = 0; p < spots.length; p += 1) {
-          const away = Math.hypot(x - spots[p][0], y - spots[p][1]) / (sun.r - cell * 0.6);
-          if (away >= 1) continue;
-          // Later prints cover earlier ones, darkest at their rim.
-          shade = 0.16 + 0.72 * away ** 5 + 0.1 * (p / spots.length);
+      let shade = earth[i];
+      if (shade === 0 && spots.length > 0) {
+        const x = home[k];
+        const y = home[k + 1];
+        // Later prints cover earlier ones, darkest at their rim.
+        for (let p = spots.length - 1; p >= 0; p -= 1) {
+          const dx = x - spots[p][0];
+          const dy = y - spots[p][1];
+          const square = dx * dx + dy * dy;
+          if (square >= rim * rim) continue;
+          shade = 0.16 + 0.72 * (Math.sqrt(square) / rim) ** 5 + 0.1 * (p / spots.length);
+          break;
         }
         if (shade === 0 && spots.some((spot, p) => p > 0 && beneath(x, y, spots[p - 1], spot))) shade = 0.42;
       }
@@ -175,6 +179,14 @@ export const makeDescent = ({ discs: [sun] }) => {
     tone = new Float32Array(spots.length / 2);
     goal = new Float32Array(spots.length / 2);
     scene.marks = new Float32Array((spots.length / 2) * STRIDE);
+    // How dark the hill is at each cell, 0 above it, which never changes.
+    const tops = [];
+    for (let column = 0; column * cell < width + cell; column += 1) tops.push(ground((column + 0.5) * cell));
+    earth = tone.map((_, i) => {
+      const under = home[i * 2 + 1] - tops[i % tops.length];
+      return under > 0 ? 0.95 * Math.exp(-under / (height * 0.5)) : 0;
+    });
+    luck = Float32Array.from(home, (_, i) => hash(i));
     for (let i = 0; i < tone.length; i += 1) scene.marks.set(page.color.dot, i * STRIDE + 6);
 
     prints = trail(start);
@@ -184,6 +196,9 @@ export const makeDescent = ({ discs: [sun] }) => {
     if (trained) prints = [];
     walking = false;
     falling = false;
+    lifted = false;
+    sun.vx = 0;
+    sun.vy = 0;
     expose();
     tone.set(goal);
     fading = false;
@@ -197,7 +212,7 @@ export const makeDescent = ({ discs: [sun] }) => {
       const ay = home[i + 1] + push[i + 1] - y;
       const square = ax * ax + ay * ay;
       if (square > REACH * REACH) continue;
-      const near = (1 - Math.sqrt(square) / REACH) * (0.35 + hash(i) * 0.65);
+      const near = (1 - Math.sqrt(square) / REACH) * (0.35 + luck[i] * 0.65);
       const spin = (hash(i + 7) - 0.5) * 0.9;
       speed[i] += (vx - vy * spin) * near;
       speed[i + 1] += (vy + vx * spin) * near;
@@ -294,9 +309,10 @@ export const makeDescent = ({ discs: [sun] }) => {
     const develop = 1 - Math.exp(-seconds * 9);
     let most = 0;
     let change = 0;
-    for (let i = 0, k = 0, d = 0; i < tone.length; i += 1, k += 2, d += STRIDE) {
+    let d = 0;
+    for (let i = 0, k = 0; i < tone.length; i += 1, k += 2) {
       if (floating) {
-        const pull = (2.6 + hash(k) * 1.6) * seconds;
+        const pull = (2.6 + luck[k] * 1.6) * seconds;
         speed[k] = (speed[k] - push[k] * pull) * drag;
         speed[k + 1] = (speed[k + 1] - push[k + 1] * pull) * drag;
         push[k] += speed[k] * seconds;
@@ -308,14 +324,18 @@ export const makeDescent = ({ discs: [sun] }) => {
         tone[i] += gap * develop;
         change = Math.max(change, Math.abs(gap));
       }
+      // Empty cells are not handed over to be painted.
+      if (tone[i] < 1e-5) continue;
       const size = Math.sqrt(tone[i]) * cell * 0.96;
       scene.marks[d] = home[k] + push[k];
       scene.marks[d + 1] = home[k + 1] + push[k + 1];
       scene.marks[d + 2] = size;
       scene.marks[d + 3] = size;
       // A cell knocked out of the grid tumbles, and squares up as it returns.
-      scene.marks[d + 4] = (push[k] + push[k + 1] * 0.6) * (0.02 + hash(k) * 0.03);
+      scene.marks[d + 4] = (push[k] + push[k + 1] * 0.6) * (0.02 + luck[k] * 0.03);
+      d += STRIDE;
     }
+    scene.count = d / STRIDE;
     if (floating && seconds > 0 && most < 0.15) {
       push.fill(0);
       speed.fill(0);

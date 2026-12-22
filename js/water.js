@@ -14,10 +14,12 @@ const COLUMNS = 200;
 const TICK = 1 / 60;
 const LONGEST = 64;
 
-const hash = (n) => {
+// Asked for with whole numbers only, tens of thousands of times a frame.
+const CHANCE = Array.from({ length: 256 }, (_, n) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
   return s - Math.floor(s);
-};
+});
+const hash = (n) => CHANCE[n];
 
 // How far x is inside a run of print from a to b (positive is inside).
 const run = (x, a, b) => Math.min(x - a, b - x);
@@ -87,9 +89,13 @@ export const makeWater = () => {
   let page = null;
   let horizon = 0;
   let places = [];
+  // For each place, the column of the surface left of it and how far past it is.
+  let cells = new Int16Array();
+  let parts = new Float32Array();
   let lines = 0;
   let calm = true;
   let spare = 0;
+  let fresh = true;
   let from = PAPERS[0];
   let to = PAPERS[0];
   let turn = 1;
@@ -169,7 +175,11 @@ export const makeWater = () => {
       const x = places[places.length - 1];
       places.push(Math.min(x + (Math.abs(x - seen.x) < fine ? 1.5 : 4.5), width));
     }
+    const across = places.map((x) => Math.min(Math.max((x / width) * (COLUMNS - 1), 1), COLUMNS - 2.001));
+    cells = Int16Array.from(across, Math.floor);
+    parts = Float32Array.from(across, (place) => place - Math.floor(place));
     scene.marks = new Float32Array(lines * (places.length - 1) * STRIDE);
+    fresh = true;
   };
 
   scene.begin = () => drop(seen.x - seen.r * 0.4, seen.y, 2.2, 7);
@@ -185,16 +195,28 @@ export const makeWater = () => {
     to = nothing;
     turn = still ? 1 : 0;
     pace = 4.5;
+    fresh = true;
     if (!still) drop(seen.x, seen.y, 0.9, 9);
   };
 
   scene.step = (seconds) => {
+    let moved = fresh || seconds === 0;
     spare += seconds;
     while (spare >= TICK) {
       spare -= TICK;
-      if (!calm) ripple();
+      if (!calm) {
+        ripple();
+        moved = true;
+      }
     }
-    const { width, color } = page;
+    // On a fast screen some frames fall between two ripples: nothing to paint.
+    scene.same = !moved;
+    if (scene.same) return !calm;
+    fresh = false;
+
+    const { color } = page;
+    const [dotR, dotG, dotB] = color.dot;
+    const [lightR, lightG, lightB] = color.light;
     const deep = page.height - horizon;
     const mix = turn * turn * (3 - 2 * turn);
     const { marks } = scene;
@@ -208,62 +230,75 @@ export const makeWater = () => {
       const row = Math.round((line / (lines - 1)) * (ROWS - 1));
       const y = horizon + deep * near;
       const j = Math.min(Math.max(row, 1), ROWS - 2) * COLUMNS;
-      const stroke = { at: 0, x: 0, y: 0, thick: 0, long: 0, lean: 0 };
+      const swell = 3 + near * 14;
+      const thinnest = 0.5 + near * 0.6;
+      const facing = seen.first + seen.tall - 1 - line;
+      // The stroke being drawn: its place in the list, start and shape so far.
+      let d = 0;
+      let startX = 0;
+      let startY = 0;
+      let long = 0;
+      let lean = 0;
+      let wide = 0;
       let lastX = 0;
       let lastY = 0;
       for (let column = 0; column < places.length; column += 1) {
         const x = places[column];
-        const place = Math.min(Math.max((x / width) * (COLUMNS - 1), 1), COLUMNS - 2.001);
-        const i = Math.floor(place);
-        const part = place - i;
-        const level = (at) => height[at] * (1 - part) + height[at + 1] * part;
-        const tiltX = height[j + i + 1] - height[j + i];
-        const tiltY = level(j + i + COLUMNS) - level(j + i - COLUMNS);
-        const lookX = (x - seen.x) / seen.r + tiltX * 2.6;
-        const lookLine = seen.first + seen.tall - 1 - line + Math.round(tiltY * 9);
-        const print = (sheet) => (lookLine < 0 || lookLine >= seen.tall ? NONE : sheet(lookX, lookLine, seen.tall));
-        const inside = mix < 1 ? print(from) * (1 - mix) + print(to) * mix : print(to);
-        const light = inside > 0 ? 1 : 0;
+        const at = j + cells[column];
+        const part = parts[column];
+        const rest = 1 - part;
+        const level = height[at] * rest + height[at + 1] * part;
+        const tiltY = height[at + COLUMNS] * rest + height[at + COLUMNS + 1] * part
+          - height[at - COLUMNS] * rest - height[at - COLUMNS + 1] * part;
+        const lookX = (x - seen.x) / seen.r + (height[at + 1] - height[at]) * 2.6;
+        const lookLine = facing + Math.round(tiltY * 9);
+        // Every paper lies between -1 and 1, so past its edges there is only water.
+        let light = 0;
+        if (lookX > -1 && lookX < 1 && lookLine >= 0 && lookLine < seen.tall) {
+          let inside = to(lookX, lookLine, seen.tall);
+          if (mix < 1) inside = from(lookX, lookLine, seen.tall) * (1 - mix) + inside * mix;
+          if (inside > 0) light = 1;
+        }
         const crest = Math.min(Math.max(-tiltY * 1.6, 0), 1);
-        const top = y - level(j + i) * (3 + near * 14);
-        const thin = 0.5 + near * 0.6 + crest * gap * 0.35;
-        const thick = thin + (gap * 0.66 - thin) * light;
+        const top = y - level * swell;
+        const thin = thinnest + crest * gap * 0.35;
+        const thick = light ? gap * 0.66 : thin;
         // A straight stretch is one stroke. Many short ones, overlapping, would
         // darken each other's soft edges and look beaded.
-        const same = stroke.long > 0 && stroke.long < LONGEST && Math.abs(thick - stroke.thick) < 0.02 && Math.abs(top - lastY) < 0.02 && Math.abs(stroke.lean) < 0.02;
+        const same = long > 0 && long < LONGEST && Math.abs(thick - wide) < 0.02 && Math.abs(top - lastY) < 0.02 && Math.abs(lean) < 0.02;
         if (column > 0) {
           if (!same) {
-            stroke.x = lastX;
-            if (light > 0) {
+            startX = lastX;
+            startY = lastY;
+            if (light) {
               back -= STRIDE;
-              stroke.at = back;
+              d = back;
             } else {
-              stroke.at = front;
+              d = front;
               front += STRIDE;
             }
           }
-          const d = stroke.at;
-          stroke.y = same ? stroke.y : lastY;
-          stroke.lean = top - stroke.y;
-          stroke.thick = thick;
-          stroke.long = x - stroke.x;
-          marks[d] = (x + stroke.x) / 2;
-          marks[d + 1] = (top + stroke.y) / 2;
-          marks[d + 2] = Math.hypot(stroke.long, stroke.lean) + thick;
+          lean = top - startY;
+          wide = thick;
+          long = x - startX;
+          marks[d] = (x + startX) / 2;
+          marks[d + 1] = (top + startY) / 2;
+          marks[d + 2] = Math.sqrt(long * long + lean * lean) + thick;
           marks[d + 3] = thick;
-          marks[d + 4] = Math.atan2(stroke.lean, stroke.long);
+          marks[d + 4] = lean === 0 ? 0 : Math.atan2(lean, long);
           marks[d + 5] = 1;
-          for (let c = 0; c < 3; c += 1) {
-            const dim = color.dot[c] + (color.light[c] - color.dot[c]) * crest * 0.6;
-            marks[d + 6 + c] = dim + (color.light[c] - dim) * light;
-          }
+          const bright = light || crest * 0.6;
+          marks[d + 6] = dotR + (lightR - dotR) * bright;
+          marks[d + 7] = dotG + (lightG - dotG) * bright;
+          marks[d + 8] = dotB + (lightB - dotB) * bright;
         }
         lastX = x;
         lastY = top;
       }
     }
-    // Strokes left over from the frame before.
-    marks.fill(0, front, back);
+    // Close the gap between water and print.
+    marks.copyWithin(front, back);
+    scene.count = (front + marks.length - back) / STRIDE;
     return !calm;
   };
 

@@ -15,6 +15,9 @@ const GAP = 6;
 const LINE = 8;
 const STEP = 6;
 const CORE = 0.38;
+// The water's speed is worked out at points at most this far apart, and read
+// off between them.
+const MESH = 16;
 
 // x, y as shares of the free space, r as a share of its smaller side.
 const WIDE = [[0.27, 0.36, 0.125], [0.42, 0.79, 0.07], [0.62, 0.14, 0.04], [0.1, 0.72, 0.035], [0.72, 0.62, 0.035], [0.08, 0.12, 0.03]];
@@ -43,37 +46,79 @@ export const makeRiver = ({ discs, still }) => {
   let owed = 0;
   let flush = 0;
   let filling = 0;
+  let clock = 0;
   let finger = null;
   const scene = { marks: new Float32Array(), slow: true };
   const flow = [0, 0];
+
+  // The stones and eddies as plain numbers, copied once a tick: the water is
+  // measured tens of thousands of times in between.
+  const solid = new Float64Array(64);
+  const whirl = new Float64Array(4096);
+  const survey = () => {
+    stones.forEach(({ disc, r }, s) => solid.set([disc.x, disc.y, r * r, 1 / (r * 2.5) ** 2], s * 4));
+    eddies.forEach(({ x, y, spin, core }, e) => whirl.set([x, y, spin, core], e * 4));
+  };
 
   // Speed of the water at (x, y): the steady current, bent round each stone,
   // plus the spin of every eddy and of its mirror image inside its own stone.
   const flowAt = (x, y, skip) => {
     let u = 1;
     let v = 0;
-    for (let s = 0; s < stones.length; s += 1) {
-      const { disc, r } = stones[s];
-      const dx = x - disc.x;
-      const dy = y - disc.y;
-      const square = Math.max(dx * dx + dy * dy, r * r);
-      const pull = (r * r) / (square * square);
+    for (let s = 0, end = stones.length * 4; s < end; s += 4) {
+      const dx = x - solid[s];
+      const dy = y - solid[s + 1];
+      const round = solid[s + 2];
+      const square = Math.max(dx * dx + dy * dy, round);
       // The bend is undone downstream, where the wake fills in behind.
-      const fade = dx > 0 ? 1 / (1 + (dx / (r * 2.5)) ** 2) : 1;
-      u -= pull * (dx * dx - dy * dy) * fade;
-      v -= pull * 2 * dx * dy * fade;
+      const fade = dx > 0 ? 1 / (1 + dx * dx * solid[s + 3]) : 1;
+      const pull = (round / (square * square)) * fade;
+      u -= pull * (dx * dx - dy * dy);
+      v -= pull * 2 * dx * dy;
     }
-    for (let e = 0; e < eddies.length; e += 1) {
+    for (let e = 0, end = eddies.length * 4; e < end; e += 4) {
       if (e === skip) continue;
-      const eddy = eddies[e];
-      const dx = x - eddy.x;
-      const dy = y - eddy.y;
-      const spin = eddy.spin / (dx * dx + dy * dy + eddy.core);
+      const dx = x - whirl[e];
+      const dy = y - whirl[e + 1];
+      const spin = whirl[e + 2] / (dx * dx + dy * dy + whirl[e + 3]);
       u -= dy * spin;
       v += dx * spin;
     }
     flow[0] = u;
     flow[1] = v;
+  };
+
+  // The whole river's speed, once a tick. Two numbers for every point.
+  const mesh = { x: -36, y: 0, gap: MESH, across: 0, down: 0, flow: new Float32Array() };
+  const chart = () => {
+    for (let row = 0, at = 0; row < mesh.down; row += 1) {
+      for (let column = 0; column < mesh.across; column += 1, at += 2) {
+        flowAt(mesh.x + column * mesh.gap, mesh.y + row * mesh.gap, -1);
+        mesh.flow[at] = flow[0];
+        mesh.flow[at + 1] = flow[1];
+      }
+    }
+  };
+  const readFlow = (x, y) => {
+    const over = (x - mesh.x) / mesh.gap;
+    const up = (y - mesh.y) / mesh.gap;
+    const column = Math.floor(over);
+    const row = Math.floor(up);
+    if (column < 0 || row < 0 || column >= mesh.across - 1 || row >= mesh.down - 1) {
+      flowAt(x, y, -1);
+      return;
+    }
+    const a = over - column;
+    const b = up - row;
+    const at = (row * mesh.across + column) * 2;
+    const below = at + mesh.across * 2;
+    const { flow: f } = mesh;
+    const nw = (1 - a) * (1 - b);
+    const ne = a * (1 - b);
+    const sw = (1 - a) * b;
+    const se = a * b;
+    flow[0] = f[at] * nw + f[at + 2] * ne + f[below] * sw + f[below + 2] * se;
+    flow[1] = f[at + 1] * nw + f[at + 3] * ne + f[below + 1] * sw + f[below + 3] * se;
   };
 
   const shed = () => stones.forEach((stone) => {
@@ -94,8 +139,9 @@ export const makeRiver = ({ discs, still }) => {
 
   const tick = () => {
     shed();
+    survey();
     const moves = eddies.map((eddy, i) => {
-      flowAt(eddy.x, eddy.y, i);
+      flowAt(eddy.x, eddy.y, i * 4);
       return [flow[0], flow[1]];
     });
     eddies.forEach((eddy, i) => {
@@ -106,30 +152,51 @@ export const makeRiver = ({ discs, still }) => {
       eddy.core *= 1.004;
     });
     eddies = eddies.filter(({ x }) => x < page.width + 260);
+    survey();
+    chart();
 
+    clock += 1;
     const end = page.width + 60;
+    const left = page.narrow ? -Infinity : page.right - 60;
+    const top = page.narrow ? page.bottom - 60 : -60;
+    const foot = page.height + 60;
     for (let i = 0, k = 0; i < count; i += 1, k += 2) {
       if (spot[k] < -900 || spot[k] > end) continue;
-      flowAt(spot[k], spot[k + 1], -1);
+      // Out of sight, dots move every other tick and twice as far. Which ticks
+      // depends on when a dot was born, so all are level when they come into view.
+      const hidden = i < plain && (spot[k] < left || spot[k + 1] < top || spot[k + 1] > foot);
+      if (hidden && (Math.floor(i / lines) + clock) % 2 === 0) continue;
+      const stride = hidden ? STEP * 2 : STEP;
+      // Against a stone the water turns too sharply to be read off.
+      let near = -1;
+      for (let s = 0; s < stones.length; s += 1) {
+        const dx = spot[k] - solid[s * 4];
+        const dy = spot[k + 1] - solid[s * 4 + 1];
+        if (dx * dx + dy * dy < solid[s * 4 + 2] * 1.69) near = s;
+      }
+      if (near >= 0) flowAt(spot[k], spot[k + 1], -1);
+      else readFlow(spot[k], spot[k + 1]);
       // Leaning on the previous speed keeps dots circling an eddy; without it
       // every turn throws them slightly outward and the eddies empty.
       const u = was[k] === 0 ? flow[0] : was[k];
       const v = was[k] === 0 ? flow[1] : was[k + 1];
       was[k] = flow[0];
       was[k + 1] = flow[1];
-      let x = spot[k] + (1.5 * flow[0] - 0.5 * u) * STEP;
-      let y = spot[k + 1] + (1.5 * flow[1] - 0.5 * v) * STEP;
-      for (let s = 0; s < stones.length; s += 1) {
-        const { disc, r } = stones[s];
-        const dx = x - disc.x;
-        const dy = y - disc.y;
-        const away = Math.hypot(dx, dy) || 1;
+      let x = spot[k] + (1.5 * flow[0] - 0.5 * u) * stride;
+      let y = spot[k + 1] + (1.5 * flow[1] - 0.5 * v) * stride;
+      for (let s = 0; near >= 0 && s < stones.length; s += 1) {
+        const dx = x - solid[s * 4];
+        const dy = y - solid[s * 4 + 1];
+        const square = dx * dx + dy * dy;
+        if (square > solid[s * 4 + 2] * 1.69) continue;
+        const { r } = stones[s];
+        const away = Math.sqrt(square) || 1;
         if (away < r) {
-          x = disc.x + (dx / away) * r;
-          y = disc.y + (dy / away) * r;
+          x = solid[s * 4] + (dx / away) * r;
+          y = solid[s * 4 + 1] + (dy / away) * r;
           was[k] = 0;
         }
-        if (s < discs.length && away < r * 1.3) {
+        if (s < discs.length) {
           const wet = ease(r * 1.3, r * 1.04, away);
           if (wet > dye[i] || owner[i] !== s) {
             dye[i] = Math.max(wet, owner[i] === s ? dye[i] : 0);
@@ -137,7 +204,7 @@ export const makeRiver = ({ discs, still }) => {
           }
         }
       }
-      if (owner[i] >= 0) angle[i] = Math.atan2(y - spot[k + 1], x - spot[k]);
+      if (owner[i] >= 0 && dye[i] > 0.01) angle[i] = Math.atan2(y - spot[k + 1], x - spot[k]);
       spot[k] = x;
       spot[k + 1] = y;
       dye[i] *= 0.9988;
@@ -171,26 +238,49 @@ export const makeRiver = ({ discs, still }) => {
     });
   };
 
+  // Only dots that can be seen are handed over to be painted.
   const draw = () => {
-    const { width, narrow, right, bottom, color, shapes } = page;
-    for (let i = 0, k = 0, d = 0; i < count; i += 1, k += 2, d += STRIDE) {
+    const { width, height, narrow, right, bottom, color, shapes } = page;
+    const { marks } = scene;
+    const [r, g, b] = color.dot;
+    const shore = right + Math.min(width * 0.14, 200);
+    const forms = shapes.map((shape) => SHAPES[shape]);
+    let d = 0;
+    for (let i = 0, k = 0; i < count; i += 1, k += 2) {
       const x = spot[k];
       const y = spot[k + 1];
-      const show = narrow
-        ? ease(bottom + 6, bottom + 110, y)
-        : ease(right, right + Math.min(width * 0.14, 200), x - 30 + 30 * Math.sin(y * 0.006 + 1));
+      if (x < -8 || x > width + 8 || y < -8 || y > height + 8) continue;
+      let show = 1;
+      if (narrow) show = y > bottom + 110 ? 1 : ease(bottom + 6, bottom + 110, y);
+      else if (x <= right) continue;
+      else if (x < shore + 60) show = ease(right, shore, x - 30 + 30 * Math.sin(y * 0.006 + 1));
+      if (show <= 0) continue;
       const stain = owner[i] >= 0 ? dye[i] : 0;
-      const pigment = stain > 0 ? color.discs[owner[i]] : color.dot;
-      const form = stain > 0 ? SHAPES[shapes[owner[i]]] : SHAPES.dot;
-      const { marks } = scene;
       marks[d] = x;
       marks[d + 1] = y;
-      marks[d + 2] = (2.3 + stain * (form[0] - 2.3)) * show;
-      marks[d + 3] = (2.3 + stain * (form[1] - 2.3)) * show;
-      marks[d + 4] = angle[i];
-      marks[d + 5] = 1 + stain * (form[2] - 1);
-      for (let c = 0; c < 3; c += 1) marks[d + 6 + c] = color.dot[c] + (pigment[c] - color.dot[c]) * Math.min(stain * 1.6, 1);
+      if (stain > 0) {
+        const form = forms[owner[i]];
+        const pigment = color.discs[owner[i]];
+        const deep = Math.min(stain * 1.6, 1);
+        marks[d + 2] = (2.3 + stain * (form[0] - 2.3)) * show;
+        marks[d + 3] = (2.3 + stain * (form[1] - 2.3)) * show;
+        marks[d + 4] = angle[i];
+        marks[d + 5] = 1 + stain * (form[2] - 1);
+        marks[d + 6] = r + (pigment[0] - r) * deep;
+        marks[d + 7] = g + (pigment[1] - g) * deep;
+        marks[d + 8] = b + (pigment[2] - b) * deep;
+      } else {
+        marks[d + 2] = 2.3 * show;
+        marks[d + 3] = 2.3 * show;
+        marks[d + 4] = 0;
+        marks[d + 5] = 1;
+        marks[d + 6] = r;
+        marks[d + 7] = g;
+        marks[d + 8] = b;
+      }
+      d += STRIDE;
     }
+    scene.count = d / STRIDE;
   };
 
   scene.layout = (now) => {
@@ -210,7 +300,9 @@ export const makeRiver = ({ discs, still }) => {
       return { disc, r: disc.r + GAP, wait: i * 60, side: i % 2 ? 1 : -1, pour: 0 };
     });
     lines = Math.ceil((height * 1.3 + 120) / LINE);
-    const steps = Math.ceil((width * 1.4) / STEP);
+    // Even, so that a line of dots keeps its turn when it is used again.
+    const steps = Math.ceil((width * 0.7) / STEP) * 2;
+    clock = 0;
     plain = lines * steps;
     count = plain + Math.ceil(discs.reduce((sum, { r }) => sum + r / 11 + 1, 0) * steps);
     spot = new Float32Array(count * 2).fill(-999);
@@ -219,6 +311,13 @@ export const makeRiver = ({ discs, still }) => {
     owner = new Int8Array(count).fill(-1);
     angle = new Float32Array(count);
     scene.marks = new Float32Array(count * STRIDE);
+    mesh.y = -height * 0.15 - 72;
+    // Fine enough for the smallest eddy.
+    mesh.gap = Math.min(MESH, ...stones.map(({ r }) => Math.max(r * CORE * 0.6, 8)));
+    mesh.across = Math.ceil((width + 120) / mesh.gap) + 1;
+    mesh.down = Math.ceil((height * 1.3 + 144) / mesh.gap) + 1;
+    mesh.flow = new Float32Array(mesh.across * mesh.down * 2);
+    scene.count = 0;
     eddies = [];
     next = 0;
     bleed = 0;
@@ -242,7 +341,8 @@ export const makeRiver = ({ discs, still }) => {
 
   scene.step = (seconds) => {
     if (filling > 0) {
-      const enough = performance.now() + 11;
+      scene.same = false;
+      const enough = performance.now() + 6;
       while (filling > 0 && performance.now() < enough) {
         tick();
         filling -= 1;
@@ -258,6 +358,7 @@ export const makeRiver = ({ discs, still }) => {
       flush -= seconds;
       pace = 60;
     }
+    let changed = Boolean(finger);
     if (finger) {
       const { x, y, dx, dy } = finger;
       const push = Math.min(Math.hypot(dx, dy), 30) / 30;
@@ -276,11 +377,14 @@ export const makeRiver = ({ discs, still }) => {
     for (let i = 0; i < 3 && owed >= 1; i += 1) {
       owed -= 1;
       tick();
+      changed = true;
     }
     owed = Math.min(owed, 1);
     pace *= Math.exp(-seconds * 1.3);
     if (pace < 2) pace = 0;
-    draw();
+    // Between two ticks on a fast screen there is nothing new to paint.
+    scene.same = !changed && seconds > 0;
+    if (!scene.same) draw();
     return pace > 0;
   };
 

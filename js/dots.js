@@ -47,7 +47,7 @@ void main() {
 }`;
 
 const connect = (canvas) => {
-  const gl = canvas.getContext('webgl', { premultipliedAlpha: true });
+  const gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false, depth: false });
   if (!gl) return null;
   const program = gl.createProgram();
   [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]].forEach(([type, source]) => {
@@ -92,13 +92,16 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
   let height = 0;
   let running = false;
   let last = 0;
+  let shown = true;
+  const widths = [];
 
   const paint = () => {
     discs.forEach(({ x, y, r }, i) => {
-      elements[i].style.width = `${r * 2}px`;
+      if (widths[i] !== r) elements[i].style.width = `${r * 2}px`;
+      widths[i] = r;
       elements[i].style.translate = `${x - r}px ${y - r}px`;
     });
-    if (!screen) return;
+    if (!screen || scene.same) return;
     const { gl } = screen;
     const ratio = Math.min(window.devicePixelRatio, 2);
     const w = Math.round(width * ratio);
@@ -113,11 +116,17 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
     gl.uniform2f(screen.size, width, height);
     gl.uniform1f(screen.ratio, ratio);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.bufferData(gl.ARRAY_BUFFER, scene.marks, gl.DYNAMIC_DRAW);
-    gl.drawArrays(gl.POINTS, 0, scene.marks.length / STRIDE);
+    // The marks up to scene.count, or all of them.
+    const count = scene.count ?? scene.marks.length / STRIDE;
+    gl.bufferData(gl.ARRAY_BUFFER, scene.marks.subarray(0, count * STRIDE), gl.DYNAMIC_DRAW);
+    gl.drawArrays(gl.POINTS, 0, count);
   };
 
   const frame = (now) => {
+    if (!shown) {
+      running = false;
+      return;
+    }
     const seconds = Math.min((now - last) / 1000, 1 / 30);
     last = now;
     // A drawing that moves its own disc says so with scene.falls.
@@ -128,7 +137,7 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
   };
 
   const wake = () => {
-    if (running) return;
+    if (running || !shown) return;
     running = true;
     last = performance.now();
     window.requestAnimationFrame(frame);
@@ -232,6 +241,7 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
   canvas.addEventListener('webglcontextrestored', () => {
     screen = connect(canvas);
     canvas.width = 0;
+    scene.same = false;
     paint();
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', layout);
@@ -243,6 +253,13 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
     window.clearTimeout(settling);
     if (scene.slow) settling = window.setTimeout(layout, 180);
     else layout();
+  }).observe(host);
+
+  // Nothing runs while the drawing is scrolled out of sight.
+  new window.IntersectionObserver((entries) => {
+    // A quick scroll can report leaving and coming back at once: the last counts.
+    shown = entries[entries.length - 1].isIntersecting;
+    wake();
   }).observe(host);
 
   layout();

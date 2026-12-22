@@ -4,6 +4,7 @@ import { makeDescent } from '../js/descent.js';
 import { STRIDE } from '../js/dots.js';
 import { makeRiver } from '../js/river.js';
 import { makeWater } from '../js/water.js';
+import { isMoving } from '../js/weight.js';
 
 const color = { ground: [1, 1, 1], dot: [0, 0, 0], light: [1, 1, 0], discs: [[0, 0, 1], [1, 0, 0]] };
 const page = { width: 1000, height: 700, narrow: false, right: 300, edge: 300, bottom: 210, goal: { x: 60, y: 190 }, color, shapes: ['stroke', 'cell'] };
@@ -13,7 +14,9 @@ const settle = (scene, name) => {
   for (let i = 0; i < 6000; i += 1) if (!scene.step(1 / 60)) return i;
   return assert.fail(`${name} never comes to rest`);
 };
-const finite = (scene, name) => assert.ok(scene.marks.every(Number.isFinite), `${name} has a dot with no position`);
+// The marks that are painted: those up to scene.count.
+const painted = ({ marks, count = marks.length / STRIDE }) => marks.subarray(0, count * STRIDE);
+const finite = (scene, name) => assert.ok(painted(scene).every(Number.isFinite), `${name} has a dot with no position`);
 
 // The river stops by itself, stays still, and never runs through a stone.
 const stones = [newDisc(), newDisc()];
@@ -24,7 +27,9 @@ finite(river, 'river');
 const frozen = river.marks.slice();
 river.step(1 / 60);
 assert.deepEqual(river.marks, frozen, 'a river at rest does not move');
-for (let i = 0; i < river.marks.length; i += STRIDE) {
+assert.ok(river.same, 'and is not painted again');
+assert.ok(river.count > 1000, 'the river is full of dots');
+for (let i = 0; i < river.count * STRIDE; i += STRIDE) {
   stones.forEach(({ x, y, r }) => assert.ok(Math.hypot(river.marks[i] - x, river.marks[i + 1] - y) > r, 'a dot is inside a stone'));
 }
 river.touch(600, 300, 20, 0);
@@ -36,7 +41,7 @@ settle(river, 'river');
 const water = makeWater();
 water.layout(page);
 settle(water, 'water');
-const lit = () => water.marks.filter((_, i) => i % STRIDE === 3).map((size) => (size > 2.5 ? 1 : 0));
+const lit = () => painted(water).filter((_, i) => i % STRIDE === 3).map((size) => (size > 2.5 ? 1 : 0));
 const first = lit();
 water.touch(20, 690, 3, 0);
 settle(water, 'water');
@@ -50,7 +55,7 @@ finite(water, 'water');
 for (let sheet = 0; sheet < 5; sheet += 1) {
   water.press(420, 480);
   settle(water, 'water');
-  for (let i = 0; i < water.marks.length; i += STRIDE) {
+  for (let i = 0; i < water.count * STRIDE; i += STRIDE) {
     if (water.marks[i + 3] < 2.5) continue;
     const [left, right] = [-0.5, 0.5].map((side) => water.marks[i] + side * water.marks[i + 2]);
     assert.ok(left > 292 && right < 715, `paper ${sheet} runs from ${left} to ${right}`);
@@ -81,8 +86,23 @@ const bottom = [sun.x, sun.y];
 });
 finite(descent, 'descent');
 
+// Resizing the window while the sun is falling leaves nothing moving.
+sun.held = true;
+sun.x = 700;
+sun.y = 60;
+descent.step(1 / 60);
+sun.held = false;
+sun.vx = 300;
+descent.step(1 / 60);
+assert.ok(isMoving(sun), 'the sun is falling');
+descent.layout({ ...page, width: 900 });
+settle(descent, 'descent');
+assert.ok(!isMoving(sun), 'a resized drawing comes to rest');
+descent.layout(page);
+settle(descent, 'descent');
+
 // Read the essay and the steps go, but the sun and the hill stay.
-const inked = () => descent.marks.filter((_, i) => i % STRIDE === 2 && descent.marks[i] > 2).length;
+const inked = () => painted(descent).filter((_, i) => i % STRIDE === 2 && descent.marks[i] > 2).length;
 const withSteps = inked();
 const where = [sun.x, sun.y];
 descent.finish(false);
