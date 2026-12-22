@@ -1,4 +1,4 @@
-import { advance } from './flow.js';
+import { advance } from './flow.js?v=3';
 
 const discs = [];
 let scene;
@@ -9,7 +9,7 @@ globalThis.onmessage = async ({ data }) => {
   try {
     if (!scene) {
       const makeScene = globalThis.name === 'river'
-        ? (await import('./river.js?v=2')).makeRiver
+        ? (await import('./river.js?v=3')).makeRiver
         : (await import('./water.js')).makeWater;
       discs.push(...data.discs.map(() => ({})));
       scene = makeScene({ discs, still: data.still, budget: 32 });
@@ -17,8 +17,8 @@ globalThis.onmessage = async ({ data }) => {
     if (data.marks) scene.marks = data.marks;
     discs.forEach((disc, i) => Object.assign(disc, data.discs[i]));
     const moving = advance(scene, data);
-    const { marks, count, same, back, reuse } = scene;
-    globalThis.postMessage({ marks, count, same, moving, back, reuse }, [marks.buffer]);
+    const { marks, count, same, back, reuse, calm } = scene;
+    globalThis.postMessage({ marks, count, same, moving, back, reuse, calm }, [marks.buffer]);
   } catch {
     // The page already has the module and can continue locally.
     globalThis.postMessage(null);

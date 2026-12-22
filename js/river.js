@@ -1,16 +1,17 @@
-// A river stopped mid-swirl. Dots enter on the left in straight lines, pass
+// A river. Dots enter on the left in straight lines, pass
 // the stones, and are pulled into the spinning eddies the stones shed behind
 // them. Every stone also bleeds its own colour into the water, in the marks its
-// essay is drawn with: strokes, cells or dots. Time only runs
-// while someone is touching the drawing, and coasts to a stop after.
+// essay is drawn with: strokes, cells or dots. A touch hurries the water. Left
+// alone it slows to a drift but never stops, as a river does not.
 // On arrival the river first rushes in from the left and fills the page.
 
-import { STRIDE } from './dots.js?v=2';
+import { STRIDE } from './dots.js?v=3';
 import { isMoving } from './weight.js';
 
-// Upload the previous position beside each mark. Between physical steps the
-// GPU can move every dot by changing just one uniform, even at 120 Hz.
-export const RIVER_STRIDE = STRIDE + 2;
+// Upload the previous position and heading beside each mark. Between physical
+// steps the GPU can move and turn every dot by changing just one uniform, even
+// at 120 Hz.
+export const RIVER_STRIDE = STRIDE + 3;
 
 // The mark each essay's page is drawn with: width, height, roundness.
 const SHAPES = { dot: [3.7, 3.7, 1], stroke: [8, 2, 1], cell: [3.9, 3.9, 0] };
@@ -19,6 +20,8 @@ const GAP = 6;
 const LINE = 8;
 const STEP = 6;
 const CORE = 0.38;
+// Steps a second when nobody is touching the water.
+const DRIFT = 8;
 // The water's speed is worked out at points at most this far apart, and read
 // off between them.
 const MESH = 16;
@@ -64,6 +67,8 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
   // How far along we are between the last two physical steps.
   let progress = 1;
   let previous = new Float32Array();
+  let heading = new Float32Array();
+  let headed = new Float32Array();
   let flush = 0;
   let filling = 0;
   let arrival = 1;
@@ -165,7 +170,10 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
 
   const tick = () => {
     // Only the last step of the fill can appear on screen.
-    if (filling <= 1) previous.set(spot);
+    if (filling <= 1) {
+      previous.set(spot);
+      headed.set(heading);
+    }
     shed();
     survey();
     // All velocities read the same snapshot in whirl.
@@ -237,6 +245,11 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
           }
         }
       }
+      if (owner[i] >= 0) {
+        // The short way round from the last heading.
+        const turn = Math.atan2(y - spot[k + 1], x - spot[k]);
+        heading[i] = turn - Math.round((turn - headed[i]) / (Math.PI * 2)) * Math.PI * 2;
+      }
       spot[k] = x;
       spot[k + 1] = y;
       dye[i] *= 0.9988;
@@ -265,8 +278,13 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
         const out = r * (1 + Math.random() * 0.05);
         spot[at * 2] = stones[s].disc.x + Math.cos(around) * out;
         spot[at * 2 + 1] = stones[s].disc.y + Math.sin(around) * out;
-        previous[at * 2] = spot[at * 2];
-        previous[at * 2 + 1] = spot[at * 2 + 1];
+        // It slides out from under the stone, already facing downstream.
+        const under = r - GAP - 5;
+        previous[at * 2] = stones[s].disc.x + Math.cos(around) * under;
+        previous[at * 2 + 1] = stones[s].disc.y + Math.sin(around) * under;
+        flowAt(spot[at * 2], spot[at * 2 + 1], -1);
+        heading[at] = Math.atan2(flow[1], flow[0]);
+        headed[at] = heading[at];
         was[at * 2] = 0;
         dye[at] = 1;
         owner[at] = s;
@@ -305,8 +323,7 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
         const deep = Math.min(stain * 1.6, 1);
         marks[d + 2] = (2.3 + stain * (form[0] - 2.3)) * show;
         marks[d + 3] = (2.3 + stain * (form[1] - 2.3)) * show;
-        // Only visible dye needs a heading, even when several ticks elapsed.
-        marks[d + 4] = Math.atan2(spot[k + 1] - previous[k + 1], spot[k] - previous[k]);
+        marks[d + 4] = heading[i];
         marks[d + 5] = 1 + stain * (form[2] - 1);
         marks[d + 6] = r + (pigment[0] - r) * deep;
         marks[d + 7] = g + (pigment[1] - g) * deep;
@@ -322,6 +339,7 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
       }
       marks[d + STRIDE] = previous[k];
       marks[d + STRIDE + 1] = previous[k + 1];
+      marks[d + STRIDE + 2] = stain > 0 ? headed[i] : 0;
       d += RIVER_STRIDE;
     }
     scene.count = d / RIVER_STRIDE;
@@ -342,6 +360,8 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
     count = plain + Math.ceil(discs.reduce((sum, { r }) => sum + r / 11 + 1, 0) * steps);
     spot = new Float32Array(count * 2).fill(-999);
     previous = new Float32Array(count * 2);
+    heading = new Float32Array(count);
+    headed = new Float32Array(count);
     progress = 1;
     pace = 0;
     flush = 0;
@@ -431,7 +451,8 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
     // Keep the fixed physical step (and the same eddies) but draw the
     // distance travelled this frame. A dying current used to jump six pixels
     // at a time with long pauses between jumps, even on a fast display.
-    const flowing = pace > 0 && seconds > 0;
+    const rest = still ? 0 : DRIFT;
+    const flowing = (pace > 0 || rest > 0) && seconds > 0;
     if (flowing) {
       progress += pace * seconds;
       while (progress > 1) {
@@ -439,14 +460,15 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
         progress -= 1;
         changed = true;
       }
-      pace *= Math.exp(-seconds * 1.3);
-      if (pace < 2) pace = 0;
+      pace = rest + (pace - rest) * Math.exp(-seconds * 1.3);
+      if (pace < 2 && still) pace = 0;
     }
+    scene.calm = !still && arrival === 1 && pace < DRIFT + 1;
     scene.back = 1 - progress;
     scene.same = !changed && !flowing;
     scene.reuse = !changed;
     if (changed) draw();
-    return pace > 0;
+    return pace > 0 || !still;
   };
 
   return scene;
