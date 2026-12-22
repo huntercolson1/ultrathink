@@ -13,7 +13,7 @@
     "build": "bundle exec jekyll build",
     "share": "node tools/share.mjs",
     "check:site": "python3 tools/check-built-site.py",
-    "test:unit": "node tests/line.test.js && node tests/colour.test.js && node tests/weight.test.js && node tests/drawings.test.js"
+    "test:unit": "node tests/line.test.js && node tests/colour.test.js && node tests/weight.test.js && node tests/drawings.test.js && node tests/flow.test.js"
   },
   "repository": {
     "type": "git",

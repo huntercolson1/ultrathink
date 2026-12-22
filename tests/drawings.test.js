@@ -15,8 +15,28 @@ const settle = (scene, name) => {
   return assert.fail(`${name} never comes to rest`);
 };
 // The marks that are painted: those up to scene.count.
-const painted = ({ marks, count = marks.length / STRIDE }) => marks.subarray(0, count * STRIDE);
+const painted = ({ marks, stride = STRIDE, count = marks.length / stride }) => marks.subarray(0, count * stride);
 const finite = (scene, name) => assert.ok(painted(scene).every(Number.isFinite), `${name} has a dot with no position`);
+
+// The first visit reveals a moving river on the display clock, even when
+// all the physical steps fit into a single batch. Resizing skips the intro.
+const entrance = makeRiver({ discs: [newDisc(), newDisc()], still: false, budget: Infinity });
+entrance.layout(page);
+entrance.begin();
+assert.ok(entrance.step(0));
+const counts = [entrance.count];
+for (let i = 0; i < 34; i += 1) {
+  assert.ok(entrance.step(1 / 60));
+  counts.push(entrance.count);
+}
+const full = counts.at(-1);
+assert.ok(full > 1000 && counts[0] < full * 0.05);
+assert.ok(counts[10] > 0 && counts[10] < counts[16] && counts[16] < full * 0.8);
+assert.ok(counts.slice(1).every((count, i) => Math.abs(count - counts[i]) < full * 0.12),
+  'the entrance never jumps to a partially computed frame');
+entrance.layout({ ...page, width: 1030 });
+entrance.step(0);
+assert.ok(entrance.count > full * 0.9, 'the entrance does not replay on resize');
 
 // The river stops by itself, stays still, and never runs through a stone.
 const stones = [newDisc(), newDisc()];
@@ -29,12 +49,31 @@ river.step(1 / 60);
 assert.deepEqual(river.marks, frozen, 'a river at rest does not move');
 assert.ok(river.same, 'and is not painted again');
 assert.ok(river.count > 1000, 'the river is full of dots');
-for (let i = 0; i < river.count * STRIDE; i += STRIDE) {
+for (let i = 0; i < river.count * river.stride; i += river.stride) {
   stones.forEach(({ x, y, r }) => assert.ok(Math.hypot(river.marks[i] - x, river.marks[i + 1] - y) > r, 'a dot is inside a stone'));
 }
 river.touch(600, 300, 20, 0);
 assert.ok(river.step(1 / 60), 'touching the river starts the clock');
 settle(river, 'river');
+
+// A fading current advances between physical steps, reusing the same GPU
+// buffer. At high refresh rates it must not freeze until the next whole tick.
+river.stir(0);
+let reused = 0;
+let lastBack = river.back;
+for (let i = 0; i < 120; i += 1) {
+  assert.ok(river.step(1 / 120));
+  assert.ok(!river.same, 'the current advances on every refresh');
+  if (river.reuse) {
+    assert.ok(river.back < lastBack, 'interpolation moves forward');
+    reused += 1;
+  }
+  lastBack = river.back;
+}
+assert.ok(reused > 75, 'most intermediate frames need no new upload');
+settle(river, 'river');
+river.step(1 / 120);
+assert.ok(river.same, 'the GPU can sleep when the current stops');
 
 // A light touch disturbs the reflection but the same one returns. A real
 // splash and it comes back as something else.

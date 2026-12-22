@@ -7,7 +7,7 @@
 // and the line swells where it "sees" print. One line of water is one line of text.
 // Someone who has read the essay looks again, and sees water.
 
-import { STRIDE } from './dots.js';
+import { STRIDE } from './dots.js?v=2';
 
 const ROWS = 78;
 const COLUMNS = 200;
@@ -262,8 +262,8 @@ export const makeWater = () => {
 
   scene.begin = () => drop(seen.x - seen.r * 0.4, seen.y, 2.2, 7);
 
-  scene.touch = (x, y, dx, dy) => {
-    if (y > horizon) drop(x, y, Math.min(Math.hypot(dx, dy) * 0.022, 0.6), 3.5);
+  scene.touch = (x, y, dx, dy, distance = Math.hypot(dx, dy)) => {
+    if (y > horizon) drop(x, y, Math.min(distance * 0.022, 0.6), 3.5);
   };
 
   scene.press = (x, y) => { if (y > horizon) drop(x, y, 3.2, 6); };

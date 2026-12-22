@@ -13,8 +13,15 @@ export const openThroughStones = (page) => {
       return;
     }
     if (!stone || still.matches || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-    event.preventDefault();
     const box = stone.getBoundingClientRect();
+    if (!box.width) return;
+    event.preventDefault();
+    if (page.hasAttribute('data-opening')) return;
+    // Use the existing expansion time to fetch the chosen essay.
+    const next = document.createElement('link');
+    next.rel = 'prefetch';
+    next.href = link.href;
+    document.head.append(next);
     const x = box.left + box.width / 2;
     const y = box.top + box.height / 2;
     const corner = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));

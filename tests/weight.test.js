@@ -34,4 +34,11 @@ const thrown = disc(1800, 60, { vx: 9000, vy: -9000 });
 run([thrown], 6);
 assert.ok(thrown.x <= 1940 && thrown.y >= 60, 'a thrown disc stays on the page');
 
+// A small change in refresh time should not add a whole extra physics step.
+const oneTick = disc(400, 70, { held: true, hand: { x: 900, y: 500 } });
+const justOver = structuredClone(oneTick);
+moveDiscs([oneTick], 1 / 120, box);
+moveDiscs([justOver], 0.0084, box);
+assert.ok(Math.abs(oneTick.x - justOver.x) < 0.5, 'dragging is smooth across a tick boundary');
+
 console.log('weight: all passed');

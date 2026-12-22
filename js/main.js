@@ -1,34 +1,45 @@
-import { makeCompass } from './compass.js';
-import { startDrawing } from './dots.js';
-import { makeDescent } from './descent.js';
-import { followLine } from './line.js';
-import { openThroughStones } from './open.js';
-import { makeRiver } from './river.js';
-import { makeWater } from './water.js';
+import { startDrawing } from './dots.js?v=2';
 
-const DRAWINGS = { river: makeRiver, water: makeWater, descent: makeDescent, compass: makeCompass };
+// Only load the code for the drawing on this page.
+const DRAWINGS = {
+  river: async () => {
+    const [{ makeRiver, placeStones, RIVER_STRIDE }, { background }, { openThroughStones }] = await Promise.all([
+      import('./river.js?v=2'), import('./flow.js'), import('./open.js')
+    ]);
+    openThroughStones(document.querySelector('[data-home]'));
+    return background(makeRiver, placeStones, RIVER_STRIDE);
+  },
+  water: async () => {
+    const [{ makeWater }, { background }] = await Promise.all([import('./water.js'), import('./flow.js')]);
+    return background(makeWater);
+  },
+  descent: () => import('./descent.js').then((module) => module.makeDescent),
+  compass: () => import('./compass.js').then((module) => module.makeCompass)
+};
 
-const home = document.querySelector('[data-home]');
-if (home) openThroughStones(home);
+// Each drawing moves once when it is first met, to show that it can. A browser
+// that blocks storage meets it afresh every time.
+const meet = () => {
+  const met = `met:${window.location.pathname}`;
+  try {
+    const before = window.sessionStorage.getItem(met);
+    window.sessionStorage.setItem(met, '1');
+    return !before;
+  } catch {
+    return true;
+  }
+};
 
 const host = document.querySelector('[data-drawing]');
 if (host) {
-  // Each drawing moves once when it is first met, to show that it can. A browser
-  // that blocks storage meets it afresh every time.
-  const meet = () => {
-    const met = `met:${window.location.pathname}`;
-    try {
-      const before = window.sessionStorage.getItem(met);
-      window.sessionStorage.setItem(met, '1');
-      return !before;
-    } catch {
-      return true;
-    }
-  };
+  const makeScene = await DRAWINGS[host.dataset.drawing]();
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const finish = startDrawing(host, DRAWINGS[host.dataset.drawing], { still, intro: meet() && !still });
+  const finish = startDrawing(host, makeScene, { still, intro: meet() && !still });
 
   // An essay changes its drawing once, when it has been read.
   const prose = document.querySelector('[data-prose]');
-  if (prose) followLine(document.querySelector('[data-line]'), prose, finish);
+  if (prose) {
+    const { followLine } = await import('./line.js');
+    followLine(document.querySelector('[data-line]'), prose, finish);
+  }
 }

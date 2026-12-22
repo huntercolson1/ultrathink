@@ -7,14 +7,14 @@ const TICK = 1 / 120;
 const SLOWEST = 4;
 
 // disc: { x, y, r, vx, vy, held, hand: { x, y } }. Moves it one tick.
-const carry = (disc, { width, height }) => {
+const carry = (disc, { width, height }, seconds) => {
   const { hand, r } = disc;
   if (disc.held) {
     const grip = 30 * Math.sqrt(30 / Math.max(r, 30));
-    disc.vx += ((hand.x - disc.x) * grip * grip - 2 * grip * disc.vx) * TICK;
-    disc.vy += ((hand.y - disc.y) * grip * grip - 2 * grip * disc.vy) * TICK;
+    disc.vx += ((hand.x - disc.x) * grip * grip - 2 * grip * disc.vx) * seconds;
+    disc.vy += ((hand.y - disc.y) * grip * grip - 2 * grip * disc.vy) * seconds;
   } else {
-    const slow = Math.exp(-TICK * 4.5 * Math.sqrt(60 / Math.max(r, 30)));
+    const slow = Math.exp(-seconds * 4.5 * Math.sqrt(60 / Math.max(r, 30)));
     disc.vx *= slow;
     disc.vy *= slow;
     if (Math.hypot(disc.vx, disc.vy) < SLOWEST) {
@@ -22,8 +22,8 @@ const carry = (disc, { width, height }) => {
       disc.vy = 0;
     }
   }
-  disc.x += disc.vx * TICK;
-  disc.y += disc.vy * TICK;
+  disc.x += disc.vx * seconds;
+  disc.y += disc.vy * seconds;
   // The edge of the page is a bank: most of the speed goes into it.
   const x = Math.min(Math.max(disc.x, r), width - r);
   const y = Math.min(Math.max(disc.y, r), height - r);
@@ -61,7 +61,12 @@ export const isMoving = ({ held, vx, vy }) => held || vx !== 0 || vy !== 0;
 export const moveDiscs = (discs, seconds, box) => {
   if (!discs.some(isMoving)) return;
   for (let left = seconds; left > 1e-6; left -= TICK) {
-    discs.forEach((disc) => { if (isMoving(disc)) carry(disc, box); });
-    discs.forEach((a, i) => discs.slice(i + 1).forEach((b) => collide(a, b)));
+    // A refresh interval is rarely an exact multiple of a tick. Rounding
+    // the last slice up makes the stones jerk on high refresh rate screens.
+    const delta = Math.min(left, TICK);
+    for (const disc of discs) if (isMoving(disc)) carry(disc, box, delta);
+    for (let i = 0; i < discs.length; i += 1) {
+      for (let j = i + 1; j < discs.length; j += 1) collide(discs[i], discs[j]);
+    }
   }
 };

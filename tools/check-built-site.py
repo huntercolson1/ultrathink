@@ -57,7 +57,7 @@ for path in root.glob('css/*.css'):
     for ref in re.findall(r'url\([\s\'"]*([^\)\'"\s]+)', path.read_text()):
         check(path, ref)
 for path in root.glob('js/**/*.js'):
-    for ref in re.findall(r'from\s+[\'"]([^\'"]+)', path.read_text()):
+    for ref in re.findall(r'(?:from\s+|import\(\s*|new window\.URL\(\s*)[\'"]([^\'"]+)', path.read_text()):
         check(path, ref)
 if errors:
     raise SystemExit('\n'.join(errors))

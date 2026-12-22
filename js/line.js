@@ -34,7 +34,14 @@ export const makeReader = () => {
 };
 
 export const followLine = (line, prose, onFinish) => {
-  const segments = [...line.querySelectorAll('[data-words]')];
+  const sections = [...line.querySelectorAll('[data-words]')].map(({ dataset }, i) => ({
+    element: i === 0 ? prose : document.getElementById(dataset.id),
+    words: Number(dataset.words),
+    top: 0
+  }));
+  let end = 0;
+  let range = 1;
+  let lastWords = -1;
   const read = makeReader();
   let queued = false;
   let finished = false;
@@ -43,21 +50,32 @@ export const followLine = (line, prose, onFinish) => {
 
   const update = () => {
     queued = false;
-    const box = prose.getBoundingClientRect();
-    const sections = segments.map(({ dataset }, i) => ({
-      top: i === 0 ? box.top : document.getElementById(dataset.id).getBoundingClientRect().top,
-      words: Number(dataset.words)
-    }));
     // The reading point slides from the top of the window to the bottom, so
     // the line is empty at the start of the page and full at the end.
-    const range = document.documentElement.scrollHeight - window.innerHeight;
-    const y = window.innerHeight * Math.min(window.scrollY / Math.max(range, 1), 1);
-    line.style.setProperty('--read', wordsAbove(y, sections, box.bottom));
-    if (!finished && read(y, sections, box.bottom, gliding)) {
+    const y = window.scrollY + window.innerHeight * Math.min(window.scrollY / range, 1);
+    const words = wordsAbove(y, sections, end);
+    if (words !== lastWords) line.style.setProperty('--read', words);
+    lastWords = words;
+    if (!finished && read(y, sections, end, gliding)) {
       finished = true;
       onFinish();
     }
   };
+
+  // Measure in document coordinates. Scroll frames need no heading lookups
+  // or layout reads. Re-measure when the poster, text or equations reflow.
+  const measure = () => {
+    const scroll = window.scrollY;
+    for (const section of sections) section.top = section.element.getBoundingClientRect().top + scroll;
+    end = prose.getBoundingClientRect().bottom + scroll;
+    range = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
+    update();
+  };
+  const sizes = new window.ResizeObserver(measure);
+  sizes.observe(prose);
+  sizes.observe(document.body);
+  window.addEventListener('resize', measure);
+  measure();
 
   // A link to a place on this page glides there, and has landed once the page
   // has been still for a moment.
