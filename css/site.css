@@ -1,5 +1,5 @@
 /* One size of type, two weights, one step, two columns. Colour belongs to the
-   drawings. */
+   drawings, except the red that signs an essay. */
 
 :root {
   color-scheme: light dark;
@@ -8,6 +8,7 @@
   --mute: #707070;
   --rest: #949494;
   --tint: #000;
+  --seal: #d9381e;
 
   /* A line of type. Every vertical gap is a half, one, two, three or four. */
   --step: 26px;
@@ -26,6 +27,7 @@
     --mute: #949494;
     --rest: #5e5e5e;
     --tint: #fff;
+    --seal: #e8573c;
   }
 }
 
@@ -489,12 +491,13 @@ td {
   margin-block: calc(var(--step) * 3) calc(var(--step) * 4);
 }
 
-/* Drawn by hand, the only thing on the site that is. It signs an essay. */
+/* Drawn by hand, the only thing on the site that is. It signs an essay in the
+   red of a painter's seal. */
 .mark {
   width: calc(var(--step) * 2);
   aspect-ratio: 208 / 191;
   margin: calc(var(--step) * 3) 0 0 clamp(var(--edge), 100% - var(--measure) - var(--edge), var(--words));
-  background: var(--ink);
+  background: var(--seal);
   mask: url("../assets/icons/mark.png") 0 0 / 100% 100% no-repeat;
 }
 
