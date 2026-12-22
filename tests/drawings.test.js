@@ -18,6 +18,26 @@ const settle = (scene, name) => {
 const painted = ({ marks, stride = STRIDE, count = marks.length / stride }) => marks.subarray(0, count * stride);
 const finite = (scene, name) => assert.ok(painted(scene).every(Number.isFinite), `${name} has a dot with no position`);
 
+// The first visit reveals a moving river on the display clock, even when
+// all the physical steps fit into a single batch. Resizing skips the intro.
+const entrance = makeRiver({ discs: [newDisc(), newDisc()], still: false, budget: Infinity });
+entrance.layout(page);
+entrance.begin();
+assert.ok(entrance.step(0));
+const counts = [entrance.count];
+for (let i = 0; i < 34; i += 1) {
+  assert.ok(entrance.step(1 / 60));
+  counts.push(entrance.count);
+}
+const full = counts.at(-1);
+assert.ok(full > 1000 && counts[0] < full * 0.05);
+assert.ok(counts[10] > 0 && counts[10] < counts[16] && counts[16] < full * 0.8);
+assert.ok(counts.slice(1).every((count, i) => Math.abs(count - counts[i]) < full * 0.12),
+  'the entrance never jumps to a partially computed frame');
+entrance.layout({ ...page, width: 1030 });
+entrance.step(0);
+assert.ok(entrance.count > full * 0.9, 'the entrance does not replay on resize');
+
 // The river stops by itself, stays still, and never runs through a stone.
 const stones = [newDisc(), newDisc()];
 const river = makeRiver({ discs: stones, still: true });

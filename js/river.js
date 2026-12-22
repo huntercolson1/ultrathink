@@ -53,6 +53,7 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
   let count = 0;
   let plain = 0;
   let next = 0;
+  let first = 0;
   let bleed = 0;
   let lines = 0;
   let spot = new Float32Array();
@@ -65,6 +66,7 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
   let previous = new Float32Array();
   let flush = 0;
   let filling = 0;
+  let arrival = 1;
   let clock = 0;
   let finger = null;
   const scene = { marks: new Float32Array(), stride: RIVER_STRIDE, slow: true };
@@ -162,7 +164,8 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
   });
 
   const tick = () => {
-    previous.set(spot);
+    // Only the last step of the fill can appear on screen.
+    if (filling <= 1) previous.set(spot);
     shed();
     survey();
     // All velocities read the same snapshot in whirl.
@@ -183,8 +186,15 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
     const left = page.narrow ? -Infinity : page.right - 60;
     const top = page.narrow ? page.bottom - 60 : -60;
     const foot = page.height + 60;
-    for (let i = 0, k = 0; i < count; i += 1, k += 2) {
-      if (spot[k] < -900 || spot[k] > end) continue;
+    // Both pools fill in order. Skip their unused tails during startup.
+    for (let i = first, k = i * 2; i < count; i += 1, k += 2) {
+      if (spot[k] < -900) {
+        if (i >= plain) break;
+        i = plain - 1;
+        k = i * 2;
+        continue;
+      }
+      if (spot[k] > end) continue;
       // Out of sight, dots move every other tick and twice as far. Which ticks
       // depends on when a dot was born, so all are level when they come into view.
       const hidden = i < plain && (spot[k] < left || spot[k + 1] < top || spot[k + 1] > foot);
@@ -242,6 +252,7 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
       owner[next] = -1;
       next = (next + 1) % plain;
     }
+    if (next === 0) first = 0;
     // Colour leaves from the back half of each stone.
     stones.forEach((stone, s) => {
       if (s >= discs.length) return;
@@ -270,6 +281,9 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
     const { marks } = scene;
     const [r, g, b] = color.dot;
     const shore = right + Math.min(width * 0.14, 200);
+    const start = narrow ? 0 : right;
+    const front = start + (width - start) * ease(0, 1, arrival) * 1.32;
+    const feather = (width - start) * 0.32;
     const forms = shapes.map((shape) => SHAPES[shape]);
     let d = 0;
     for (let i = 0, k = 0; i < count; i += 1, k += 2) {
@@ -280,6 +294,7 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
       if (narrow) show = y > bottom + 110 ? 1 : ease(bottom + 6, bottom + 110, y);
       else if (x <= right) continue;
       else if (x < shore + 60) show = ease(right, shore, x - 30 + 30 * Math.sin(y * 0.006 + 1));
+      if (arrival < 1) show *= ease(front, front - feather, x);
       if (show <= 0) continue;
       const stain = owner[i] >= 0 ? dye[i] : 0;
       marks[d] = x;
@@ -346,9 +361,12 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
     next = 0;
     bleed = 0;
     filling = Math.round(steps * 1.1);
+    // The first rows will be replaced before a single one can be seen.
+    first = (filling - steps) * lines;
+    arrival = 1;
   };
 
-  scene.begin = () => {};
+  scene.begin = () => { if (!still) arrival = 0; };
 
   scene.touch = (x, y, dx, dy, distance = Math.hypot(dx, dy)) => {
     pace = Math.min(pace + distance * 0.5, 60);
@@ -372,11 +390,15 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
         tick();
         filling -= 1;
       } while (filling > 0 && performance.now() < enough);
-      if (filling === 0 && !still) pace = Math.max(pace, 60);
-      // Without motion, show the river only once it is full.
-      scene.same = still && filling > 0;
-      if (!scene.same) draw();
-      return true;
+      // Never show the solver catching up. Those uneven batches can move
+      // hundreds of pixels per frame, or finish in a single frame on a phone.
+      scene.same = filling > 0;
+      if (scene.same) return true;
+      if (arrival < 1) pace = Math.max(pace, 60);
+      else {
+        draw();
+        return true;
+      }
     }
     // After a stone is moved, run on until the gap it left has washed away.
     if (discs.some(isMoving)) flush = 1.8;
@@ -384,7 +406,10 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
       flush -= seconds;
       pace = 60;
     }
-    let changed = Boolean(finger) || seconds === 0;
+    // The front travels on the display clock. Dots behind it are already
+    // moving at the regular speed. Re-entry and resizing skip the entrance.
+    let changed = Boolean(finger) || seconds === 0 || arrival < 1;
+    if (arrival < 1) arrival = Math.min(arrival + seconds / 0.55, 1);
     if (finger) {
       const { x, y, dx, dy } = finger;
       const push = Math.min(Math.hypot(dx, dy), 30) / 30;

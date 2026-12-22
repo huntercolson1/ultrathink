@@ -10,7 +10,7 @@ import { isMoving, moveDiscs } from './weight.js';
 // left and 4 for a join on the right. River dots also carry their last x, y.
 export const STRIDE = 9;
 
-// A long, thin stroke wastes most of a square WebGL point. Fit a rotated
+// A long, thin stroke wastes most of a square WebGL point. Fit a tight
 // rectangle around each mark instead, keeping points as a fallback.
 const VARYINGS = `
 varying vec3 color;
@@ -200,6 +200,8 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
     }
     const seconds = Math.min(Math.max(now - last, 0) / 1000, 1 / 30);
     last = now;
+    // Compile the shaders while the worker prepares the first frame.
+    if (screen === undefined && !scene.marks) screen = connect(canvas, scene.stride ?? STRIDE);
     // A drawing that moves its own disc says so with scene.falls.
     moveDiscs(scene.falls ? discs.filter(({ held }) => held) : discs, seconds, { width, height });
     running = scene.step(seconds) || discs.some(isMoving);

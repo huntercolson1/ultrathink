@@ -12,7 +12,7 @@ globalThis.onmessage = async ({ data }) => {
         ? (await import('./river.js?v=2')).makeRiver
         : (await import('./water.js')).makeWater;
       discs.push(...data.discs.map(() => ({})));
-      scene = makeScene({ discs, still: data.still, budget: 12 });
+      scene = makeScene({ discs, still: data.still, budget: 32 });
     }
     if (data.marks) scene.marks = data.marks;
     discs.forEach((disc, i) => Object.assign(disc, data.discs[i]));
