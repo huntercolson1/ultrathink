@@ -63,13 +63,14 @@ await reply();
 const fallback = make(options);
 fallback.layout(page);
 fallback.step(0);
+sent = undefined;
 worker.onerror();
 for (let i = 0; i < 300 && fallback.step(1 / 60); i += 1) { /* settle */ }
 assert.ok(frames.at(-1).marks.length > 0 && frames.at(-1).count > 1000);
+
 // Withhold the worker reply for a full second on a 4K display. Real marks
 // must already be moving before any reply and the settled inlet should need
 // no new GPU uploads. Keep pointer input queued until the worker is ready.
-sent = undefined;
 const large = { ...page, width: 3840, height: 2160, narrow: false, right: 396 };
 const opening = [];
 const early = make({

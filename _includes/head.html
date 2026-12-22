@@ -34,11 +34,11 @@
 <link rel="modulepreload" href="{{ '/js/dots.js' | relative_url }}?v=3">
 <link rel="modulepreload" href="{{ '/js/weight.js' | relative_url }}">
 {% if drawing == 'river' or drawing == 'water' %}
-<link rel="modulepreload" href="{{ '/js/flow.js' | relative_url }}?v=3">
-<link rel="modulepreload" href="{{ '/js/flow-worker.js' | relative_url }}?v=3">
+<link rel="modulepreload" href="{{ '/js/flow.js' | relative_url }}?v=4">
+<link rel="modulepreload" href="{{ '/js/flow-worker.js' | relative_url }}?v=4">
 {% endif %}
 {% if drawing == 'river' %}
-<link rel="modulepreload" href="{{ '/js/river.js' | relative_url }}?v=3">
+<link rel="modulepreload" href="{{ '/js/river.js' | relative_url }}?v=4">
 <link rel="modulepreload" href="{{ '/js/open.js' | relative_url }}">
 {% else %}
 <link rel="modulepreload" href="{{ drawing | prepend: '/js/' | append: '.js' | relative_url }}">

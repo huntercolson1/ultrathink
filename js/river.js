@@ -85,43 +85,47 @@ export const makeInlet = (page, discs) => {
   const length = Math.min(1024, (width - start) * (narrow ? 0.3 : 0.35));
   const end = start + length;
   const mesh = new Float64Array(discs.length * 4);
-  discs.forEach(({ x, y, r }, i) => {
-    const radius = r + GAP;
-    mesh.set([x, y, radius * radius, 1 / (radius * 2.5) ** 2], 4 * i);
-  });
   const flow = [0, 0];
   const steps = Math.ceil((end + 20) / STEP) + 24;
   const lines = Math.ceil((height * 1.3 + 120) / LINE);
   const segments = new Float32Array(lines * steps * 4);
   let n = 0;
-  for (let line = 0; line < lines; line += 1) {
-    let x = -20;
-    let y = (line + 0.5) * LINE - height * 0.15 - 60;
-    if (narrow && y < bottom - 80) continue;
-    for (let step = 0; step < steps && x < end; step += 1) {
-      current(flow, mesh, discs.length, x, y);
-      if (flow[0] < 0.05) break;
-      const dx = flow[0] * STEP;
-      const dy = flow[1] * STEP;
-      if (x + dx > start && y >= -12 && y < height + 12) {
-        segments[n++] = x;
-        segments[n++] = y;
-        segments[n++] = dx;
-        segments[n++] = dy;
-      }
-      x += dx;
-      y += dy;
-    }
-  }
-  const marks = new Float32Array(n / 4 * RIVER_STRIDE);
-  let age = 0;
-  let phase = 0;
+  const marks = new Float32Array(lines * steps * RIVER_STRIDE);
   let steadyCount = 0;
-  return (seconds, river) => {
-    age += seconds;
+  const trace = () => {
+    n = 0;
+    steadyCount = 0;
+    discs.forEach(({ x, y, r }, i) => {
+      const radius = r + GAP;
+      mesh.set([x, y, radius * radius, 1 / (radius * 2.5) ** 2], 4 * i);
+    });
+    for (let line = 0; line < lines; line += 1) {
+      let x = -20;
+      let y = (line + 0.5) * LINE - height * 0.15 - 60;
+      if (narrow && y < bottom - 80) continue;
+      for (let step = 0; step < steps && x < end; step += 1) {
+        current(flow, mesh, discs.length, x, y);
+        if (flow[0] < 0.05) break;
+        const dx = flow[0] * STEP;
+        const dy = flow[1] * STEP;
+        if (x + dx > start && y >= -12 && y < height + 12) {
+          segments[n++] = x;
+          segments[n++] = y;
+          segments[n++] = dx;
+          segments[n++] = dy;
+        }
+        x += dx;
+        y += dy;
+      }
+    }
+  };
+  trace();
+  return (age, river) => {
+    // Keep the stream attached to a stone dragged during startup.
+    if (discs.some(({ x, y }, i) => mesh[i * 4] !== x || mesh[i * 4 + 1] !== y)) trace();
     // Keep each frame below one full dot spacing to avoid an apparently
     // stationary grid on a 60 Hz display.
-    phase = (phase + seconds * 18) % 1;
+    const phase = (age * 18) % 1;
     // As the live wave reaches each position, it replaces the incoming
     // stream there. Use the same feather as the wave so no boundary pops.
     const front = river?.front ?? start;
@@ -187,6 +191,7 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
   let flush = 0;
   let filling = 0;
   let arrival = 1;
+  let rush = false;
   let clock = 0;
   let finger = null;
   const scene = { marks: new Float32Array(), stride: RIVER_STRIDE, slow: true };
@@ -352,7 +357,7 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
       }
       if (owner[i] >= 0) {
         // The short way round from the last heading.
-        const turn = Math.atan2(y - spot[k + 1], x - spot[k]);
+        const turn = Math.atan2(y - y0, x - x0);
         heading[i] = turn - Math.round((turn - headed[i]) / (Math.PI * 2)) * Math.PI * 2;
       }
       spot[k] = x;
@@ -449,9 +454,11 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
   };
 
   scene.layout = (now) => {
+    const fresh = !page;
     const same = page && page.width === now.width && page.height === now.height;
     page = now;
     if (same) return;
+    arrival = !still && (fresh || (filling > 0 && arrival < 1)) ? 0 : 1;
     const { width, height } = page;
     placeStones(discs, page);
     stones = discs.map((disc, i) => ({ disc, r: disc.r + GAP, wait: i * 60, side: i % 2 ? 1 : -1, pour: 0 }));
@@ -486,10 +493,9 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
     filling = Math.round(steps * 1.1);
     // The first rows will be replaced before a single one can be seen.
     first = (filling - steps) * lines;
-    arrival = 1;
   };
 
-  scene.begin = () => { if (!still) arrival = 0; };
+  scene.begin = () => { rush = !still; };
 
   scene.touch = (x, y, dx, dy, distance = Math.hypot(dx, dy)) => {
     pace = Math.min(pace + distance * 0.5, 60);
@@ -517,8 +523,8 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
       // hundreds of pixels per frame, or finish in a single frame on a phone.
       scene.same = filling > 0;
       if (scene.same) return true;
-      if (arrival < 1) pace = Math.max(pace, 60);
-      else {
+      if (arrival < 1 && rush) pace = Math.max(pace, 60);
+      if (arrival === 1) {
         draw();
         return true;
       }
@@ -530,9 +536,10 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
       pace = 60;
     }
     // The front travels on the display clock. Dots behind it are already
-    // moving at the regular speed. Re-entry and resizing skip the entrance.
+    // moving at the regular speed. Reloads blend directly into the drift
+    // without replaying the first visit's rush.
     let changed = Boolean(finger) || seconds === 0 || arrival < 1;
-    if (arrival < 1) arrival = Math.min(arrival + seconds / 0.55, 1);
+    if (arrival < 1) arrival = Math.min(arrival + seconds / (rush ? 0.55 : 0.24), 1);
     if (finger) {
       const { x, y, dx, dy } = finger;
       const push = Math.min(Math.hypot(dx, dy), 30) / 30;

@@ -17,7 +17,7 @@ export const background = (makeScene, place, stride, makeInlet) => ({ discs, sti
   let worker;
   let local;
   try {
-    worker = new window.Worker(new window.URL('./flow-worker.js?v=3', import.meta.url), {
+    worker = new window.Worker(new window.URL('./flow-worker.js?v=4', import.meta.url), {
       type: 'module', name: host.dataset.drawing
     });
   } catch {
@@ -33,18 +33,16 @@ export const background = (makeScene, place, stride, makeInlet) => ({ discs, sti
 
   let inlet;
   let waiting = false;
-  let since = 0;
+  let age = 0;
   const showInlet = () => {
     inlet ??= makeInlet(page, discs);
-    render(inlet(since));
-    since = 0;
+    render(inlet(age));
   };
 
   const present = (data) => {
     waiting = false;
     if (inlet) {
-      const mixed = inlet(since, data);
-      since = 0;
+      const mixed = inlet(age, data);
       if (mixed) return render(mixed);
       inlet = null;
     }
@@ -78,10 +76,11 @@ export const background = (makeScene, place, stride, makeInlet) => ({ discs, sti
     slow: Boolean(place),
     same: true,
     layout(next) {
-      if (page?.width !== next.width || page.height !== next.height) place?.(discs, next);
+      const resized = page?.width !== next.width || page.height !== next.height;
+      if (resized) place?.(discs, next);
       // Begin immediately on a fresh page. A resize keeps its old canvas.
       waiting = !still && Boolean(makeInlet) && (!page || waiting);
-      inlet = null;
+      inlet = inlet && !resized ? makeInlet(next, discs) : null;
       page = next;
       (pending ??= {}).page = next;
     },
@@ -97,7 +96,7 @@ export const background = (makeScene, place, stride, makeInlet) => ({ discs, sti
     stir(i) { (pending ??= {}).stir = i; },
     step(seconds) {
       // The inlet runs on the display clock, even during a long worker step.
-      if (inlet) since += seconds;
+      if (inlet) age += seconds;
       elapsed = Math.min(elapsed + seconds, 1 / 30);
       if (waiting && (inFlight || local)) showInlet();
       // At most one frame in flight. A slow frame must never build up a
