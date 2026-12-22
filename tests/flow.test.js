@@ -69,27 +69,28 @@ for (let i = 0; i < 300 && fallback.step(1 / 60); i += 1) { /* settle */ }
 assert.ok(frames.at(-1).marks.length > 0 && frames.at(-1).count > 1000);
 
 // Withhold the worker reply for a full second on a 4K display. Real marks
-// must already be moving before any reply and the settled inlet should need
-// no new GPU uploads. Keep pointer input queued until the worker is ready.
+// must already cover the page and move before any reply, and need no new GPU
+// uploads after the first. Keep pointer input queued until the worker is ready.
 const large = { ...page, width: 3840, height: 2160, narrow: false, right: 396 };
 const opening = [];
 const early = make({
   ...options, still: false,
   render: ({ marks, count, reuse, back }) => {
     assert.ok(count > 0 && count * RIVER_STRIDE <= marks.length);
-    opening.push({ x: marks[0], count, reuse, back });
+    let far = 0;
+    for (let i = 0; i < count * RIVER_STRIDE; i += RIVER_STRIDE) far = Math.max(far, marks[i]);
+    opening.push({ far, count, reuse, back });
   }
 });
 early.layout(large);
 early.begin();
 early.step(0);
 assert.equal(opening.length, 1);
-assert.ok(opening[0].count > 1000, 'the first paint has a visible current');
+assert.ok(opening[0].count > 1000 && opening[0].far > large.width - 8, 'the first paint fills the page');
 const request = sent;
 for (let frame = 0; frame < 60; frame += 1) early.step(1 / 60);
 assert.equal(opening.length, 61);
-assert.notEqual(opening[0].x, opening[1].x);
-assert.ok(opening.at(-1).reuse);
+assert.ok(opening.slice(1).every(({ reuse }) => reuse));
 assert.notEqual(opening.at(-1).back, opening.at(-2).back);
 assert.equal(sent, request, 'painting the inlet never queues another job');
 early.touch(640, 320, 15, 0);
@@ -105,9 +106,30 @@ assert.deepEqual(sent.touch, [640, 320, 15, 0, 15]);
 
 // A wave that has crossed the inlet uses the original frame unchanged.
 const inlet = makeInlet(page, options.discs);
-const wave = { count: 1, marks: new Float32Array(2000 * RIVER_STRIDE), front: 10 };
+const wave = { count: 1, marks: new Float32Array(8000 * RIVER_STRIDE), front: 10 };
 wave.marks[0] = 7;
 assert.ok(inlet(0, wave).count > wave.count);
 assert.equal(wave.marks[0], 7);
-assert.equal(inlet(0, { ...wave, front: page.width }), null);
+assert.equal(inlet(0, { ...wave, front: page.width * 1.32 }), null);
+
+// On a big window the past is worked out in double strides. It must end with
+// every dot level, seen or not: a row a step ahead would show as a seam, at once
+// or when it drifts into view.
+const calm = makeRiver({ discs: [{ x: 0, y: 0 }], still: true, budget: Infinity });
+calm.layout(large);
+calm.step(0);
+const widest = () => {
+  const line = [];
+  for (let i = 0; i < calm.count * RIVER_STRIDE; i += RIVER_STRIDE) {
+    // The bottom of the page, before the stone, hardly bends.
+    if (calm.marks[i + 1] > large.height - 14 && calm.marks[i + 1] < large.height - 6 && calm.marks[i] < 800) line.push(calm.marks[i]);
+  }
+  line.sort((a, b) => a - b);
+  assert.ok(line.length > 40);
+  return Math.max(...line.slice(1).map((x, i) => x - line[i]));
+};
+assert.ok(widest() < 8, 'no seams between the rows');
+calm.press();
+for (let i = 0; i < 60; i += 1) calm.step(1 / 60);
+assert.ok(widest() < 8, 'no seams drift into view');
 console.log('flow: all passed');

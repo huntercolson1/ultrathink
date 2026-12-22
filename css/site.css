@@ -17,6 +17,14 @@
   --words: 396px;
   --measure: 584px;
   --stacked: 0;
+
+  /* Where reading starts: beside the words, or in the middle of a window with
+     room for it. */
+  --start:
+    max(
+      clamp(var(--edge), 100% - var(--measure) - var(--edge), var(--words)),
+      (100% - var(--measure)) / 2
+    );
 }
 
 @media (prefers-color-scheme: dark) {
@@ -502,9 +510,7 @@ td {
 .prose,
 .more {
   width: min(var(--measure), 100% - 2 * var(--edge));
-
-  /* The words and the reading column are the two columns of every page. */
-  margin: calc(var(--step) * 2) 0 0 clamp(var(--edge), 100% - var(--measure) - var(--edge), var(--words));
+  margin: calc(var(--step) * 2) 0 0 var(--start);
 }
 
 .prose > * + * {
@@ -618,7 +624,7 @@ td {
 .mark {
   width: calc(var(--step) * 2);
   aspect-ratio: 208 / 191;
-  margin: calc(var(--step) * 3) 0 0 clamp(var(--edge), 100% - var(--measure) - var(--edge), var(--words));
+  margin: calc(var(--step) * 3) 0 0 var(--start);
   background: var(--ink);
   mask: url("../assets/icons/mark.png") 0 0 / 100% 100% no-repeat;
 }

@@ -3,8 +3,8 @@
 // main.js starts the river as usual, and puts them in the same places.
 
 import './close.js';
-import { measure, seat } from './dots.js?v=4';
-import { placeStones } from './river.js?v=5';
+import { measure, seat } from './dots.js?v=5';
+import { placeStones } from './river.js?v=6';
 
 const arrive = () => {
   const host = document.querySelector('[data-drawing="river"]');
