@@ -15,12 +15,17 @@ export const wordsAbove = (y, sections, end) => {
 
 // Notes each section as it passes the reading point, and says when all of them
 // have, the end included. A flick may skip a short section or two. A jump, to
-// the end or through the line, does not count as reading what it skipped.
+// the end or through the line, does not count as reading what it skipped, even
+// though the page glides past it: while gliding, only the place is kept.
 export const makeReader = () => {
   const seen = new Set();
   let last = 0;
-  return (y, sections, end) => {
+  return (y, sections, end, gliding = false) => {
     const at = y >= end ? sections.length : Math.max(sections.filter(({ top }) => top <= y).length - 1, 0);
+    if (gliding) {
+      last = at;
+      return false;
+    }
     const near = Math.abs(at - last) <= 2 ? last : at;
     for (let i = Math.min(at, near); i <= Math.max(at, near); i += 1) seen.add(i);
     last = at;
@@ -33,6 +38,8 @@ export const followLine = (line, prose, onFinish) => {
   const read = makeReader();
   let queued = false;
   let finished = false;
+  let gliding = false;
+  let landing = 0;
 
   const update = () => {
     queued = false;
@@ -46,13 +53,30 @@ export const followLine = (line, prose, onFinish) => {
     const range = document.documentElement.scrollHeight - window.innerHeight;
     const y = window.innerHeight * Math.min(window.scrollY / Math.max(range, 1), 1);
     line.style.setProperty('--read', wordsAbove(y, sections, box.bottom));
-    if (!finished && read(y, sections, box.bottom)) {
+    if (!finished && read(y, sections, box.bottom, gliding)) {
       finished = true;
       onFinish();
     }
   };
 
+  // A link to a place on this page glides there, and has landed once the page
+  // has been still for a moment.
+  const land = () => {
+    window.clearTimeout(landing);
+    landing = window.setTimeout(() => {
+      gliding = false;
+      update();
+    }, 150);
+  };
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[href*="#"]');
+    if (!link || link.pathname !== window.location.pathname) return;
+    gliding = true;
+    land();
+  });
+
   window.addEventListener('scroll', () => {
+    if (gliding) land();
     if (queued) return;
     queued = true;
     window.requestAnimationFrame(update);

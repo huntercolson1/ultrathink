@@ -13,11 +13,20 @@ if (home) openThroughStones(home);
 
 const host = document.querySelector('[data-drawing]');
 if (host) {
-  // Each drawing moves once when it is first met, to show that it can.
-  const met = `met:${window.location.pathname}`;
+  // Each drawing moves once when it is first met, to show that it can. A browser
+  // that blocks storage meets it afresh every time.
+  const meet = () => {
+    const met = `met:${window.location.pathname}`;
+    try {
+      const before = window.sessionStorage.getItem(met);
+      window.sessionStorage.setItem(met, '1');
+      return !before;
+    } catch {
+      return true;
+    }
+  };
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const finish = startDrawing(host, DRAWINGS[host.dataset.drawing], { still, intro: !still && !window.sessionStorage.getItem(met) });
-  window.sessionStorage.setItem(met, '1');
+  const finish = startDrawing(host, DRAWINGS[host.dataset.drawing], { still, intro: meet() && !still });
 
   // An essay changes its drawing once, when it has been read.
   const prose = document.querySelector('[data-prose]');

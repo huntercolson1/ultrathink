@@ -464,6 +464,11 @@ td {
   text-align: left !important;
 }
 
+/* The longest formula fits a phone: they all shrink with the column. */
+.prose mjx-container[display="true"] > mjx-math {
+  font-size: min(1em, (100vw - 2 * var(--edge)) * 0.054);
+}
+
 .tutorial-download__copy {
   display: grid;
 }
