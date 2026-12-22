@@ -1,2 +1,1 @@
-{%- assign slug = include.post.url | replace: '/', ' ' | strip | replace: ' ', '-' -%}
-<h2 class="title" style="view-transition-name:title-{{ slug }}"><a data-opens="{{ include.post.url | relative_url }}" href="{{ include.post.url | relative_url }}">{{ include.post.title }}</a></h2>
+<h2 class="title"><a data-opens="{{ include.post.url | relative_url }}" href="{{ include.post.url | relative_url }}">{{ include.post.title }}</a></h2>

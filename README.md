@@ -133,7 +133,11 @@ Colours held for essays that earn them. They are not in the stylesheet until the
 There is no wordmark. The name in plain type and the drawings do that work.
 
 `js/dots.js` runs a drawing: marks (WebGL), dragging, resizing, stopping.
-`js/open.js` grows a stone until it becomes the essay's first screen.
+`js/open.js` opens an essay: its colour grows from its stone, or from the dot
+beside its title, then draws back to the essay's drawing. `js/close.js` closes
+the drawing into its stone again on the way home, and `js/arrive.js` makes sure
+the stones are there in time. The movement between pages is in `css/site.css`,
+under "stone".
 
 ### Adding a post
 

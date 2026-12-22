@@ -1,16 +1,15 @@
-import { startDrawing } from './dots.js?v=3';
+import { startDrawing } from './dots.js?v=4';
 
 // Only load the code for the drawing on this page.
 const DRAWINGS = {
   river: async () => {
-    const [{ makeRiver, placeStones, RIVER_STRIDE, makeInlet }, { background }, { openThroughStones }] = await Promise.all([
-      import('./river.js?v=4'), import('./flow.js?v=4'), import('./open.js')
+    const [{ makeRiver, placeStones, RIVER_STRIDE, makeInlet }, { background }] = await Promise.all([
+      import('./river.js?v=5'), import('./flow.js?v=5')
     ]);
-    openThroughStones(document.querySelector('[data-home]'));
     return background(makeRiver, placeStones, RIVER_STRIDE, makeInlet);
   },
   water: async () => {
-    const [{ makeWater }, { background }] = await Promise.all([import('./water.js'), import('./flow.js?v=4')]);
+    const [{ makeWater }, { background }] = await Promise.all([import('./water.js'), import('./flow.js?v=5')]);
     return background(makeWater);
   },
   descent: () => import('./descent.js').then((module) => module.makeDescent),
@@ -29,6 +28,11 @@ const meet = () => {
     return true;
   }
 };
+
+// Nothing waits for this: until it is ready, a link is only a link.
+if (document.querySelector('[data-opens]')) {
+  import('./open.js?v=2').then(({ openThroughStones }) => openThroughStones());
+}
 
 const host = document.querySelector('[data-drawing]');
 if (host) {

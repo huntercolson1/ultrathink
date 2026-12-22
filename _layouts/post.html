@@ -1,7 +1,6 @@
 ---
 layout: default
 ---
-{% assign slug = page.url | replace: '/', ' ' | strip | replace: ' ', '-' %}
 <article class="post {{ page.drawing }}">
   <header class="poster">
     <div class="drawing" data-drawing="{{ page.drawing }}">
@@ -10,7 +9,7 @@ layout: default
     </div>
     <div class="words" data-quiet>
       <p class="name"><a href="{{ '/' | relative_url }}">Hunter Colson</a></p>
-      <h1 class="title" style="view-transition-name:title-{{ slug }}">{{ page.title }}</h1>
+      <h1 class="title">{{ page.title }}</h1>
       <p>{{ page.subtitle | default: page.description }}</p>
       <p><time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%B %Y" }}</time></p>
     </div>
@@ -24,5 +23,5 @@ layout: default
 
 {% assign others = site.posts | concat: site.tutorials | sort: "date" | reverse %}
 <section class="more" aria-label="More writing">
-  {% for post in others %}{% unless post.url == page.url %}<div class="entry {{ post.drawing }}">{% include title.html post=post %}</div>{% endunless %}{% endfor %}
+  {% for post in others %}{% unless post.url == page.url %}<div class="entry {{ post.drawing }}" data-post="{{ post.url | relative_url }}">{% include title.html post=post %}</div>{% endunless %}{% endfor %}
 </section>

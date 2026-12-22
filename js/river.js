@@ -5,7 +5,7 @@
 // alone it slows to a drift but never stops, as a river does not.
 // On arrival the river first rushes in from the left and fills the page.
 
-import { STRIDE } from './dots.js?v=3';
+import { STRIDE } from './dots.js?v=4';
 import { isMoving } from './weight.js';
 
 // Upload the previous position and heading beside each mark. Between physical
