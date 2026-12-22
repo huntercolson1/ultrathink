@@ -38,6 +38,12 @@ const posts = ['_posts', '_tutorials'].flatMap((folder) => readdirSync(folder).f
   assert.ok(contrast(dark, '#000000') >= 4.5, `${name}: the dark --tint is hard to see on black`);
 });
 
+// The signature's red, on paper and in the dark, and nowhere but the signature.
+const [seal, darkSeal] = [...css.matchAll(/--seal: (#\w+)/g)].map(([, value]) => value);
+assert.ok(contrast(seal, '#ffffff') >= 3, 'the signature is hard to see on white');
+assert.ok(contrast(darkSeal, '#000000') >= 3, 'the signature is hard to see on black');
+assert.equal(css.split('var(--seal)').length, 2, 'only the signature is red');
+
 // Stones on the home page are told apart by colour.
 posts.forEach((a, i) => posts.slice(i + 1).forEach((b) => {
   const apart = Math.abs(((hue(colours(a).ground) - hue(colours(b).ground) + 540) % 360) - 180);
