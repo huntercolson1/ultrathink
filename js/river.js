@@ -5,8 +5,12 @@
 // while someone is touching the drawing, and coasts to a stop after.
 // On arrival the river first rushes in from the left and fills the page.
 
-import { STRIDE } from './dots.js';
+import { STRIDE } from './dots.js?v=2';
 import { isMoving } from './weight.js';
+
+// Upload the previous position beside each mark. Between physical steps the
+// GPU can move every dot by changing just one uniform, even at 120 Hz.
+export const RIVER_STRIDE = STRIDE + 2;
 
 // The mark each essay's page is drawn with: width, height, roundness.
 const SHAPES = { dot: [3.7, 3.7, 1], stroke: [8, 2, 1], cell: [3.9, 3.9, 0] };
@@ -28,7 +32,21 @@ const ease = (from, to, value) => {
   return t * t * (3 - 2 * t);
 };
 
-export const makeRiver = ({ discs, still }) => {
+export const placeStones = (discs, page) => {
+  const { width, height, narrow, right, bottom } = page;
+  const free = narrow
+    ? { x: 0, y: bottom, w: width, h: height - bottom }
+    : { x: right, y: 0, w: width - right, h: height };
+  const side = Math.min(free.w, free.h * 1.1);
+  discs.forEach((disc, i) => {
+    const [x, y, r] = (narrow ? NARROW : WIDE)[i % WIDE.length];
+    disc.x = free.x + free.w * x;
+    disc.y = free.y + free.h * y;
+    disc.r = side * r;
+  });
+};
+
+export const makeRiver = ({ discs, still, budget = 5 }) => {
   let page = null;
   let stones = [];
   let eddies = [];
@@ -41,14 +59,15 @@ export const makeRiver = ({ discs, still }) => {
   let was = new Float32Array();
   let dye = new Float32Array();
   let owner = new Int8Array();
-  let angle = new Float32Array();
   let pace = 0;
-  let owed = 0;
+  // How far along we are between the last two physical steps.
+  let progress = 1;
+  let previous = new Float32Array();
   let flush = 0;
   let filling = 0;
   let clock = 0;
   let finger = null;
-  const scene = { marks: new Float32Array(), slow: true };
+  const scene = { marks: new Float32Array(), stride: RIVER_STRIDE, slow: true };
   const flow = [0, 0];
 
   // The stones and eddies as plain numbers, copied once a tick: the water is
@@ -57,7 +76,12 @@ export const makeRiver = ({ discs, still }) => {
   const whirl = new Float64Array(4096);
   const survey = () => {
     stones.forEach(({ disc, r }, s) => solid.set([disc.x, disc.y, r * r, 1 / (r * 2.5) ** 2], s * 4));
-    eddies.forEach(({ x, y, spin, core }, e) => whirl.set([x, y, spin, core], e * 4));
+    eddies.forEach(({ x, y, spin, core }, e) => {
+      whirl[e * 4] = x;
+      whirl[e * 4 + 1] = y;
+      whirl[e * 4 + 2] = spin;
+      whirl[e * 4 + 3] = core;
+    });
   };
 
   // Speed of the water at (x, y): the steady current, bent round each stone,
@@ -138,15 +162,14 @@ export const makeRiver = ({ discs, still }) => {
   });
 
   const tick = () => {
+    previous.set(spot);
     shed();
     survey();
-    const moves = eddies.map((eddy, i) => {
-      flowAt(eddy.x, eddy.y, i * 4);
-      return [flow[0], flow[1]];
-    });
+    // All velocities read the same snapshot in whirl.
     eddies.forEach((eddy, i) => {
-      eddy.x += Math.min(Math.max(moves[i][0], 0.35), 1.3) * STEP * 0.86;
-      eddy.y += Math.min(Math.max(moves[i][1], -0.6), 0.6) * STEP;
+      flowAt(eddy.x, eddy.y, i * 4);
+      eddy.x += Math.min(Math.max(flow[0], 0.35), 1.3) * STEP * 0.86;
+      eddy.y += Math.min(Math.max(flow[1], -0.6), 0.6) * STEP;
       eddy.age += 1;
       eddy.spin += (eddy.full - eddy.spin) * 0.09;
       eddy.core *= 1.004;
@@ -204,7 +227,6 @@ export const makeRiver = ({ discs, still }) => {
           }
         }
       }
-      if (owner[i] >= 0 && dye[i] > 0.01) angle[i] = Math.atan2(y - spot[k + 1], x - spot[k]);
       spot[k] = x;
       spot[k + 1] = y;
       dye[i] *= 0.9988;
@@ -213,6 +235,8 @@ export const makeRiver = ({ discs, still }) => {
     for (let line = 0; line < lines; line += 1) {
       spot[next * 2] = -20;
       spot[next * 2 + 1] = (line + 0.5) * LINE - page.height * 0.15 - 60;
+      previous[next * 2] = spot[next * 2];
+      previous[next * 2 + 1] = spot[next * 2 + 1];
       was[next * 2] = 0;
       dye[next] = 0;
       owner[next] = -1;
@@ -230,6 +254,8 @@ export const makeRiver = ({ discs, still }) => {
         const out = r * (1 + Math.random() * 0.05);
         spot[at * 2] = stones[s].disc.x + Math.cos(around) * out;
         spot[at * 2 + 1] = stones[s].disc.y + Math.sin(around) * out;
+        previous[at * 2] = spot[at * 2];
+        previous[at * 2 + 1] = spot[at * 2 + 1];
         was[at * 2] = 0;
         dye[at] = 1;
         owner[at] = s;
@@ -264,7 +290,8 @@ export const makeRiver = ({ discs, still }) => {
         const deep = Math.min(stain * 1.6, 1);
         marks[d + 2] = (2.3 + stain * (form[0] - 2.3)) * show;
         marks[d + 3] = (2.3 + stain * (form[1] - 2.3)) * show;
-        marks[d + 4] = angle[i];
+        // Only visible dye needs a heading, even when several ticks elapsed.
+        marks[d + 4] = Math.atan2(spot[k + 1] - previous[k + 1], spot[k] - previous[k]);
         marks[d + 5] = 1 + stain * (form[2] - 1);
         marks[d + 6] = r + (pigment[0] - r) * deep;
         marks[d + 7] = g + (pigment[1] - g) * deep;
@@ -278,27 +305,20 @@ export const makeRiver = ({ discs, still }) => {
         marks[d + 7] = g;
         marks[d + 8] = b;
       }
-      d += STRIDE;
+      marks[d + STRIDE] = previous[k];
+      marks[d + STRIDE + 1] = previous[k + 1];
+      d += RIVER_STRIDE;
     }
-    scene.count = d / STRIDE;
+    scene.count = d / RIVER_STRIDE;
   };
 
   scene.layout = (now) => {
     const same = page && page.width === now.width && page.height === now.height;
     page = now;
     if (same) return;
-    const { width, height, narrow, right, bottom } = page;
-    const free = narrow
-      ? { x: 0, y: bottom, w: width, h: height - bottom }
-      : { x: right, y: 0, w: width - right, h: height };
-    const side = Math.min(free.w, free.h * 1.1);
-    stones = discs.map((disc, i) => {
-      const [x, y, r] = (narrow ? NARROW : WIDE)[i % WIDE.length];
-      disc.x = free.x + free.w * x;
-      disc.y = free.y + free.h * y;
-      disc.r = side * r;
-      return { disc, r: disc.r + GAP, wait: i * 60, side: i % 2 ? 1 : -1, pour: 0 };
-    });
+    const { width, height } = page;
+    placeStones(discs, page);
+    stones = discs.map((disc, i) => ({ disc, r: disc.r + GAP, wait: i * 60, side: i % 2 ? 1 : -1, pour: 0 }));
     lines = Math.ceil((height * 1.3 + 120) / LINE);
     // Even, so that a line of dots keeps its turn when it is used again.
     const steps = Math.ceil((width * 0.7) / STEP) * 2;
@@ -306,11 +326,15 @@ export const makeRiver = ({ discs, still }) => {
     plain = lines * steps;
     count = plain + Math.ceil(discs.reduce((sum, { r }) => sum + r / 11 + 1, 0) * steps);
     spot = new Float32Array(count * 2).fill(-999);
+    previous = new Float32Array(count * 2);
+    progress = 1;
+    pace = 0;
+    flush = 0;
+    finger = null;
     was = new Float32Array(count * 2);
     dye = new Float32Array(count);
     owner = new Int8Array(count).fill(-1);
-    angle = new Float32Array(count);
-    scene.marks = new Float32Array(count * STRIDE);
+    scene.marks = new Float32Array(count * RIVER_STRIDE);
     mesh.y = -height * 0.15 - 72;
     // Fine enough for the smallest eddy.
     mesh.gap = Math.min(MESH, ...stones.map(({ r }) => Math.max(r * CORE * 0.6, 8)));
@@ -326,8 +350,8 @@ export const makeRiver = ({ discs, still }) => {
 
   scene.begin = () => {};
 
-  scene.touch = (x, y, dx, dy) => {
-    pace = Math.min(pace + Math.hypot(dx, dy) * 0.5, 60);
+  scene.touch = (x, y, dx, dy, distance = Math.hypot(dx, dy)) => {
+    pace = Math.min(pace + distance * 0.5, 60);
     finger = { x, y, dx, dy };
   };
 
@@ -340,16 +364,18 @@ export const makeRiver = ({ discs, still }) => {
   };
 
   scene.step = (seconds) => {
+    scene.reuse = false;
     if (filling > 0) {
-      scene.same = false;
-      const enough = performance.now() + 6;
-      while (filling > 0 && performance.now() < enough) {
+      scene.back = 0;
+      const enough = performance.now() + budget;
+      do {
         tick();
         filling -= 1;
-      }
-      if (filling === 0) pace = still ? 0 : 60;
+      } while (filling > 0 && performance.now() < enough);
+      if (filling === 0 && !still) pace = Math.max(pace, 60);
       // Without motion, show the river only once it is full.
-      if (!still || filling === 0) draw();
+      scene.same = still && filling > 0;
+      if (!scene.same) draw();
       return true;
     }
     // After a stone is moved, run on until the gap it left has washed away.
@@ -358,7 +384,7 @@ export const makeRiver = ({ discs, still }) => {
       flush -= seconds;
       pace = 60;
     }
-    let changed = Boolean(finger);
+    let changed = Boolean(finger) || seconds === 0;
     if (finger) {
       const { x, y, dx, dy } = finger;
       const push = Math.min(Math.hypot(dx, dy), 30) / 30;
@@ -368,23 +394,33 @@ export const makeRiver = ({ discs, still }) => {
         const square = ax * ax + ay * ay;
         if (square > 3600) continue;
         const near = (1 - Math.sqrt(square) / 60) ** 2 * push;
-        spot[k] += near * dx * 0.6 - ay * near * 0.12;
-        spot[k + 1] += near * dy * 0.6 + ax * near * 0.12;
+        const u = near * dx * 0.6 - ay * near * 0.12;
+        const v = near * dy * 0.6 + ax * near * 0.12;
+        spot[k] += u;
+        spot[k + 1] += v;
+        previous[k] += u;
+        previous[k + 1] += v;
       }
       finger = null;
     }
-    owed += pace * seconds;
-    for (let i = 0; i < 3 && owed >= 1; i += 1) {
-      owed -= 1;
-      tick();
-      changed = true;
+    // Keep the fixed physical step (and the same eddies) but draw the
+    // distance travelled this frame. A dying current used to jump six pixels
+    // at a time with long pauses between jumps, even on a fast display.
+    const flowing = pace > 0 && seconds > 0;
+    if (flowing) {
+      progress += pace * seconds;
+      while (progress > 1) {
+        tick();
+        progress -= 1;
+        changed = true;
+      }
+      pace *= Math.exp(-seconds * 1.3);
+      if (pace < 2) pace = 0;
     }
-    owed = Math.min(owed, 1);
-    pace *= Math.exp(-seconds * 1.3);
-    if (pace < 2) pace = 0;
-    // Between two ticks on a fast screen there is nothing new to paint.
-    scene.same = !changed && seconds > 0;
-    if (!scene.same) draw();
+    scene.back = 1 - progress;
+    scene.same = !changed && !flowing;
+    scene.reuse = !changed;
+    if (changed) draw();
     return pace > 0;
   };
 

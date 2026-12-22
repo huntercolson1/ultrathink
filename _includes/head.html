@@ -30,7 +30,22 @@
 <link rel="apple-touch-icon" href="{{ '/assets/icons/touch.png' | relative_url }}">
 
 <link rel="stylesheet" href="{{ '/css/site.css' | relative_url }}?v={{ asset_version }}">
-<script type="module" blocking="render" src="{{ '/js/main.js' | relative_url }}?v={{ asset_version }}"></script>
+{% assign drawing = page.drawing | default: 'river' %}
+<link rel="modulepreload" href="{{ '/js/dots.js' | relative_url }}?v=2">
+<link rel="modulepreload" href="{{ '/js/weight.js' | relative_url }}">
+{% if drawing == 'river' or drawing == 'water' %}
+<link rel="modulepreload" href="{{ '/js/flow.js' | relative_url }}">
+{% endif %}
+{% if drawing == 'river' %}
+<link rel="modulepreload" href="{{ '/js/river.js' | relative_url }}?v=2">
+<link rel="modulepreload" href="{{ '/js/open.js' | relative_url }}">
+{% else %}
+<link rel="modulepreload" href="{{ drawing | prepend: '/js/' | append: '.js' | relative_url }}">
+{% endif %}
+{% if page.layout == 'post' %}
+<link rel="modulepreload" href="{{ '/js/line.js' | relative_url }}">
+{% endif %}
+<script type="module" src="{{ '/js/main.js' | relative_url }}?v={{ asset_version }}"></script>
 
 {% if content contains '\(' or content contains '\[' %}
 <script>

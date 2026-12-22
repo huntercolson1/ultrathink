@@ -1,59 +1,85 @@
 // Runs a drawing: a few solid discs (page elements) and thousands of small
-// marks (WebGL points). A mark is a rounded box, so it can be a dot, a stroke or
+// marks (WebGL). A mark is a rounded box, so it can be a dot, a stroke or
 // a cell. A drawing is still until someone touches it, then runs until its
 // marks have settled. river.js, water.js, descent.js and compass.js decide how they behave.
 
 import { isMoving, moveDiscs } from './weight.js';
 
 // Nine numbers per mark: x, y, width, height, angle, roundness (0 is square,
-// 1 is fully round), red, green, blue. A round stroke that carries on into the
-// next one adds 2 if it is joined on its left and 4 on its right: both are cut
-// at the same pixel, so that a line made of many strokes shows no joints.
+// 1 is fully round), red, green, blue. A stroke adds 2 for a join on the
+// left and 4 for a join on the right. River dots also carry their last x, y.
 export const STRIDE = 9;
+
+// A long, thin stroke wastes most of a square WebGL point. Fit a rotated
+// rectangle around each mark instead, keeping points as a fallback.
+const VARYINGS = `
+varying vec3 color;
+varying vec2 reach;
+varying vec2 turn;
+varying float corner;
+#ifdef WATER
+varying vec2 cut;
+#endif
+#ifdef QUADS
+varying vec2 offset;
+#else
+varying float side;
+#endif`;
 
 const VERTEX = `
 attribute vec4 place;
 attribute vec2 form;
 attribute vec3 tint;
+attribute vec2 vertex;
+attribute vec2 previous;
+uniform float back;
 uniform vec2 size;
 uniform float ratio;
-varying vec3 color;
-varying vec2 reach;
-varying vec2 turn;
-varying float corner;
-varying float side;
-varying vec2 cut;
+${VARYINGS}
 void main() {
-  gl_Position = vec4(place.x / size.x * 2. - 1., 1. - place.y / size.y * 2., 0., 1.);
-  reach = place.zw * ratio * .5;
+  vec2 center = mix(place.xy, previous, back);
   turn = vec2(cos(form.x), sin(form.x));
+  reach = place.zw * ratio * .5;
   corner = min(reach.x, reach.y) * min(form.y, 1.);
-  side = place.z > 0. ? length(reach) * 2. + 2. : 0.;
+#ifdef WATER
   float joined = floor(max(form.y - 1., 0.) * .5 + .25);
   float along = (place.z - place.w) * .5 * turn.x;
   cut = vec2(-1e5, 1e5);
   if (mod(joined, 2.) > .5) cut.x = floor((place.x - along) * ratio + .31);
   if (joined > 1.5) cut.y = floor((place.x + along) * ratio + .31);
-  // On a slope, a stroke cut upright reaches further up and down.
-  if (joined > .5) side = max(side, (abs(along * turn.y) + reach.y / ratio) / max(turn.x, .1) * ratio * 2. + 2.);
+  // Enclose both round ends, including the vertical cut through a slope.
+  vec2 bounds = abs(turn) * (reach.x - reach.y) + reach.y + 1.;
+  if (joined > .5) bounds.y = (abs(along * turn.y) * ratio + reach.y + 1.) / max(turn.x, .1);
+#endif
+#ifdef QUADS
+  offset = vertex * bounds;
+  center += offset / ratio;
+#else
+  side = place.z > 0. ? (length(reach - corner) + corner) * 2. + 2. : 0.;
+#ifdef WATER
+  side = max(side, 2. * bounds.y);
+#endif
   gl_PointSize = side;
+#endif
+  gl_Position = vec4(center.x / size.x * 2. - 1., 1. - center.y / size.y * 2., 0., 1.);
   color = tint;
 }`;
 
 const FRAGMENT = `
 precision highp float;
-varying vec3 color;
-varying vec2 reach;
-varying vec2 turn;
-varying float corner;
-varying float side;
-varying vec2 cut;
+${VARYINGS}
 void main() {
-  if (gl_FragCoord.x < cut.x || gl_FragCoord.x > cut.y) discard;
+#ifdef QUADS
+  vec2 at = offset;
+#else
   vec2 at = (gl_PointCoord - .5) * side;
+#endif
   at = vec2(at.x * turn.x + at.y * turn.y, at.y * turn.x - at.x * turn.y);
+#ifdef WATER
+  if (gl_FragCoord.x < cut.x || gl_FragCoord.x > cut.y) discard;
   // Past a joint the next stroke carries on, so there is no end to round off.
   if (at.x < 0. ? cut.x > -1e4 : cut.y < 1e4) at.x = 0.;
+#endif
   at = abs(at);
   vec2 past = at - reach + corner;
   float beyond = length(max(past, 0.)) + min(max(past.x, past.y), 0.) - corner;
@@ -61,28 +87,46 @@ void main() {
   gl_FragColor = vec4(color * ink, ink);
 }`;
 
-const connect = (canvas) => {
+const connect = (canvas, stride) => {
   const gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false, depth: false });
   if (!gl) return null;
+  const water = canvas.parentElement.dataset.drawing === 'water';
+  const quads = water && gl.getExtension('ANGLE_instanced_arrays');
+  const defines = (water ? '#define WATER\n' : '') + (quads ? '#define QUADS\n' : '');
   const program = gl.createProgram();
   [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]].forEach(([type, source]) => {
     const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
+    gl.shaderSource(shader, defines + source);
     gl.compileShader(shader);
     gl.attachShader(program, shader);
   });
+  gl.bindAttribLocation(program, 0, quads ? 'vertex' : 'place');
   gl.linkProgram(program);
   gl.useProgram(program);
+  if (quads) {
+    // One shared strip. Only the existing nine numbers vary per mark.
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  }
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  [['place', 4, 0], ['form', 2, 4], ['tint', 3, 6]].forEach(([name, parts, from]) => {
+  const attributes = [['place', 4, 0], ['form', 2, 4], ['tint', 3, 6]];
+  if (stride > STRIDE) attributes.push(['previous', 2, STRIDE]);
+  attributes.forEach(([name, parts, from]) => {
     const slot = gl.getAttribLocation(program, name);
     gl.enableVertexAttribArray(slot);
-    gl.vertexAttribPointer(slot, parts, gl.FLOAT, false, STRIDE * 4, from * 4);
+    gl.vertexAttribPointer(slot, parts, gl.FLOAT, false, stride * 4, from * 4);
+    if (quads) quads.vertexAttribDivisorANGLE(slot, 1);
   });
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   return {
     gl,
+    draw: quads
+      ? (count) => quads.drawArraysInstancedANGLE(gl.TRIANGLE_STRIP, 0, 4, count)
+      : (count) => gl.drawArrays(gl.POINTS, 0, count),
+    back: gl.getUniformLocation(program, 'back'),
     size: gl.getUniformLocation(program, 'size'),
     ratio: gl.getUniformLocation(program, 'ratio')
   };
@@ -101,22 +145,19 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
   const elements = [...host.querySelectorAll('[data-disc]')];
   const quiet = host.parentElement.querySelector('[data-quiet]') ?? host;
   const discs = elements.map(() => ({ x: 0, y: 0, r: 0, vx: 0, vy: 0, held: false, hand: { x: 0, y: 0 } }));
-  const scene = makeScene({ discs, still });
-  let screen = connect(canvas);
+  let screen;
   let width = 0;
   let height = 0;
   let running = false;
   let last = 0;
   let shown = true;
-  const widths = [];
+  const positions = elements.map(() => ({}));
 
-  const paint = () => {
-    discs.forEach(({ x, y, r }, i) => {
-      if (widths[i] !== r) elements[i].style.width = `${r * 2}px`;
-      widths[i] = r;
-      elements[i].style.translate = `${x - r}px ${y - r}px`;
-    });
-    if (!screen || scene.same) return;
+  // The river can deliver its marks asynchronously. The stones always move
+  // with the hand, even if a new set of marks hasn't arrived yet.
+  const render = ({ marks, count = marks.length / STRIDE, back = 0, reuse = false }) => {
+    if (screen === undefined) screen = connect(canvas, scene.stride ?? STRIDE);
+    if (!screen) return;
     const { gl } = screen;
     const ratio = Math.min(window.devicePixelRatio, 2);
     const w = Math.round(width * ratio);
@@ -124,25 +165,40 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
       gl.viewport(0, 0, w, h);
     }
     gl.uniform2f(screen.size, width, height);
     gl.uniform1f(screen.ratio, ratio);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    // The marks up to scene.count, or all of them.
-    const count = scene.count ?? scene.marks.length / STRIDE;
-    gl.bufferData(gl.ARRAY_BUFFER, scene.marks.subarray(0, count * STRIDE), gl.DYNAMIC_DRAW);
-    gl.drawArrays(gl.POINTS, 0, count);
+    if (!count) return;
+    gl.uniform1f(screen.back, back);
+    if (!reuse) {
+      const used = count * (scene.stride ?? STRIDE);
+      gl.bufferData(gl.ARRAY_BUFFER, marks.subarray(0, used), gl.STREAM_DRAW);
+    }
+    screen.draw(count);
+  };
+
+  const scene = makeScene({ discs, still, render, host });
+  const paint = () => {
+    discs.forEach(({ x, y, r }, i) => {
+      const last = positions[i];
+      if (last.x === x && last.y === y && last.r === r) return;
+      if (last.r !== r) elements[i].style.width = `${r * 2}px`;
+      elements[i].style.translate = `${x - r}px ${y - r}px`;
+      last.x = x;
+      last.y = y;
+      last.r = r;
+    });
+    if (!scene.same) render(scene);
   };
 
   const frame = (now) => {
-    if (!shown) {
+    if (!shown || host.parentElement.hasAttribute('data-opening')) {
       running = false;
       return;
     }
-    const seconds = Math.min((now - last) / 1000, 1 / 30);
+    const seconds = Math.min(Math.max(now - last, 0) / 1000, 1 / 30);
     last = now;
     // A drawing that moves its own disc says so with scene.falls.
     moveDiscs(scene.falls ? discs.filter(({ held }) => held) : discs, seconds, { width, height });
@@ -181,6 +237,10 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
       },
       shapes: elements.map((element) => read(element, '--mark'))
     });
+    if (intro) {
+      scene.begin();
+      intro = false;
+    }
     const moving = scene.step(0);
     paint();
     if (moving) wake();
@@ -188,12 +248,16 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
 
   let pointer = null;
   window.addEventListener('pointermove', (event) => {
+    if (!shown || discs.some(({ held }) => held)) {
+      pointer = null;
+      return;
+    }
     const box = host.getBoundingClientRect();
     const x = event.clientX - box.left;
     const y = event.clientY - box.top;
     const before = pointer ?? { x, y };
     pointer = { x, y };
-    if (y < 0 || y > height || discs.some(({ held }) => held)) return;
+    if (y < 0 || y > height) return;
     scene.touch(x, y, x - before.x, y - before.y);
     wake();
   });
@@ -225,7 +289,7 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
       if (!disc.held && far < 6) return;
       disc.held = true;
       disc.hand = { x: event.clientX + grip.dx, y: event.clientY + grip.dy };
-      element.dataset.moved = '';
+      if (!('moved' in element.dataset)) element.dataset.moved = '';
       if (still) {
         disc.x = Math.min(Math.max(disc.hand.x, disc.r), width - disc.r);
         disc.y = Math.min(Math.max(disc.hand.y, disc.r), height - disc.r);
@@ -250,14 +314,18 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
     });
     element.addEventListener('pointerup', drop);
     element.addEventListener('pointercancel', drop);
+    element.addEventListener('lostpointercapture', drop);
   });
 
   canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
   canvas.addEventListener('webglcontextrestored', () => {
-    screen = connect(canvas);
+    screen = connect(canvas, scene.stride ?? STRIDE);
     canvas.width = 0;
-    scene.same = false;
-    paint();
+    if (scene.marks) {
+      render({ ...scene, reuse: false });
+    } else {
+      layout();
+    }
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', layout);
   // The river takes a second to fill, so it waits until resizing has stopped.
@@ -266,7 +334,7 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
     const box = host.getBoundingClientRect();
     if (box.width === width && box.height === height) return;
     window.clearTimeout(settling);
-    if (scene.slow) settling = window.setTimeout(layout, 180);
+    if (scene.slow) settling = window.setTimeout(layout, 100);
     else layout();
   }).observe(host);
 
@@ -277,13 +345,10 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
     wake();
   }).observe(host);
 
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) wake();
+  });
   layout();
-  if (intro) {
-    scene.begin();
-    scene.step(0);
-    paint();
-    wake();
-  }
 
   // The essay has been read. Its drawing changes when it is next in view, so
   // that the change is seen.

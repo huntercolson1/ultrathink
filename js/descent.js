@@ -8,7 +8,7 @@
 // It is drawn in cells because the lesson happens in a spreadsheet: yellow for
 // the current values, red for the steps, as in the workbook.
 
-import { STRIDE } from './dots.js';
+import { STRIDE } from './dots.js?v=2';
 
 // The workbook's own error, from its 150 samples: the average loss, and its slope,
 // as the bias moves one unit at a time either side of its best value while both
@@ -56,6 +56,8 @@ const errorAt = (bias) => {
 export const makeDescent = ({ discs: [sun] }) => {
   let page = null;
   let cell = 8;
+  let columns = 0;
+  let rows = 0;
   let home = new Float32Array();
   let push = new Float32Array();
   let speed = new Float32Array();
@@ -69,7 +71,9 @@ export const makeDescent = ({ discs: [sun] }) => {
   let glide = 1;
   let walking = false;
   let floating = false;
+  let spread = 0;
   let fading = false;
+  let redraw = false;
   let lifted = false;
   let trained = false;
   let wait = 0;
@@ -109,33 +113,50 @@ export const makeDescent = ({ discs: [sun] }) => {
     return steps;
   };
 
-  // Between two prints, under their middles: ground the sun passed over.
-  const beneath = (x, y, [ax, ay], [bx, by]) => {
-    const share = (x - ax) / (bx - ax);
-    return share > -0.6 && share < 1.6 && y > ay + (by - ay) * share;
-  };
+  const bounds = (x, y, radius) => ({
+    left: Math.max(0, Math.floor((x - radius) / cell)),
+    right: Math.min(columns, Math.ceil((x + radius) / cell)),
+    top: Math.max(0, Math.floor((y - radius) / cell)),
+    bottom: Math.min(rows, Math.ceil((y + radius) / cell))
+  });
 
   // How dark each spot is: the hill, plus a crescent for every print.
   const expose = () => {
     const spots = prints.map((x) => rest(x));
     const rim = sun.r - cell * 0.6;
-    for (let i = 0, k = 0; i < tone.length; i += 1, k += 2) {
-      let shade = earth[i];
-      if (shade === 0 && spots.length > 0) {
-        const x = home[k];
-        const y = home[k + 1];
-        // Later prints cover earlier ones, darkest at their rim.
-        for (let p = spots.length - 1; p >= 0; p -= 1) {
-          const dx = x - spots[p][0];
-          const dy = y - spots[p][1];
+    goal.set(earth);
+    // Later prints cover earlier ones. Visit just the cells in each print's
+    // bounding box and leave cells already covered by the hill or a print alone.
+    for (let p = spots.length - 1; p >= 0; p -= 1) {
+      const [x, y] = spots[p];
+      const { left, right, top, bottom } = bounds(x, y, rim);
+      for (let row = top; row < bottom; row += 1) {
+        const dy = (row + 0.5) * cell - y;
+        for (let col = left; col < right; col += 1) {
+          const i = row * columns + col;
+          if (goal[i]) continue;
+          const dx = (col + 0.5) * cell - x;
           const square = dx * dx + dy * dy;
           if (square >= rim * rim) continue;
-          shade = 0.16 + 0.72 * (Math.sqrt(square) / rim) ** 5 + 0.1 * (p / spots.length);
-          break;
+          goal[i] = 0.16 + 0.72 * (Math.sqrt(square) / rim) ** 5 + 0.1 * (p / spots.length);
         }
-        if (shade === 0 && spots.some((spot, p) => p > 0 && beneath(x, y, spots[p - 1], spot))) shade = 0.42;
       }
-      goal[i] = shade;
+    }
+    // Between two prints, shade the ground the sun passed over. The height
+    // of this line only needs to be worked out once per column.
+    for (let p = 1; p < spots.length; p += 1) {
+      const [ax, ay] = spots[p - 1];
+      const [bx, by] = spots[p];
+      for (let col = 0; col < columns; col += 1) {
+        const share = ((col + 0.5) * cell - ax) / (bx - ax);
+        if (!(share > -0.6 && share < 1.6)) continue;
+        const y = ay + (by - ay) * share;
+        for (let row = Math.max(0, Math.floor(y / cell)); row < rows; row += 1) {
+          const i = row * columns + col;
+          if (earth[i]) break;
+          if (!goal[i] && (row + 0.5) * cell > y) goal[i] = 0.42;
+        }
+      }
     }
     fading = true;
   };
@@ -167,27 +188,33 @@ export const makeDescent = ({ discs: [sun] }) => {
     if (narrow && width < 600) cell = 6;
     if (width > 1800) cell = 10;
 
-    const spots = [];
-    for (let row = 0; row * cell < height + cell; row += 1) {
-      for (let column = 0; column * cell < width + cell; column += 1) {
-        spots.push((column + 0.5) * cell, (row + 0.5) * cell);
-      }
-    }
-    home = Float32Array.from(spots);
-    push = new Float32Array(spots.length);
-    speed = new Float32Array(spots.length);
-    tone = new Float32Array(spots.length / 2);
-    goal = new Float32Array(spots.length / 2);
-    scene.marks = new Float32Array((spots.length / 2) * STRIDE);
+    columns = Math.ceil(width / cell) + 1;
+    rows = Math.ceil(height / cell) + 1;
+    const count = columns * rows;
+    home = new Float32Array(count * 2);
+    push = new Float32Array(count * 2);
+    speed = new Float32Array(count * 2);
+    tone = new Float32Array(count);
+    goal = new Float32Array(count);
+    earth = new Float32Array(count);
+    luck = new Float32Array(count);
+    scene.marks = new Float32Array(count * STRIDE);
+    spread = 0;
     // How dark the hill is at each cell, 0 above it, which never changes.
-    const tops = [];
-    for (let column = 0; column * cell < width + cell; column += 1) tops.push(ground((column + 0.5) * cell));
-    earth = tone.map((_, i) => {
-      const under = home[i * 2 + 1] - tops[i % tops.length];
-      return under > 0 ? 0.95 * Math.exp(-under / (height * 0.5)) : 0;
-    });
-    luck = Float32Array.from(home, (_, i) => hash(i));
-    for (let i = 0; i < tone.length; i += 1) scene.marks.set(page.color.dot, i * STRIDE + 6);
+    const tops = Array.from({ length: columns }, (_, col) => ground((col + 0.5) * cell));
+    const [red, green, blue] = page.color.dot;
+    for (let i = 0; i < count; i += 1) {
+      const col = i % columns;
+      const y = (Math.floor(i / columns) + 0.5) * cell;
+      home[i * 2] = (col + 0.5) * cell;
+      home[i * 2 + 1] = y;
+      const under = y - tops[col];
+      if (under > 0) earth[i] = 0.95 * Math.exp(-under / (height * 0.5));
+      luck[i] = hash(i * 2);
+      scene.marks[i * STRIDE + 6] = red;
+      scene.marks[i * STRIDE + 7] = green;
+      scene.marks[i * STRIDE + 8] = blue;
+    }
 
     prints = trail(start);
     to = prints[prints.length - 1];
@@ -202,20 +229,27 @@ export const makeDescent = ({ discs: [sun] }) => {
     expose();
     tone.set(goal);
     fading = false;
+    redraw = true;
   };
 
   scene.begin = () => walk(prints[0]);
 
   const blow = (x, y, vx, vy) => {
-    for (let i = 0; i < home.length; i += 2) {
-      const ax = home[i] + push[i] - x;
-      const ay = home[i + 1] + push[i + 1] - y;
-      const square = ax * ax + ay * ay;
-      if (square > REACH * REACH) continue;
-      const near = (1 - Math.sqrt(square) / REACH) * (0.35 + luck[i] * 0.65);
-      const spin = (hash(i + 7) - 0.5) * 0.9;
-      speed[i] += (vx - vy * spin) * near;
-      speed[i + 1] += (vy + vx * spin) * near;
+    // Include cells that have drifted into reach from outside the circle.
+    const { left, right, top, bottom } = bounds(x, y, REACH + spread);
+    for (let row = top; row < bottom; row += 1) {
+      for (let col = left; col < right; col += 1) {
+        const i = row * columns + col;
+        const k = i * 2;
+        const ax = home[k] + push[k] - x;
+        const ay = home[k + 1] + push[k + 1] - y;
+        const square = ax * ax + ay * ay;
+        if (square > REACH * REACH) continue;
+        const near = (1 - Math.sqrt(square) / REACH) * (0.35 + luck[i] * 0.65);
+        const spin = (hash(k + 7) - 0.5) * 0.9;
+        speed[k] += (vx - vy * spin) * near;
+        speed[k + 1] += (vy + vx * spin) * near;
+      }
     }
     floating = true;
   };
@@ -305,14 +339,18 @@ export const makeDescent = ({ discs: [sun] }) => {
       }
     }
 
+    // The sun moves independently of the grid.
+    scene.same = !redraw && !floating && !fading;
+    if (scene.same) return walking || falling || forgetting;
+    redraw = false;
     const drag = Math.exp(-seconds * 1.5);
     const develop = 1 - Math.exp(-seconds * 9);
     let most = 0;
     let change = 0;
     let d = 0;
     for (let i = 0, k = 0; i < tone.length; i += 1, k += 2) {
-      if (floating) {
-        const pull = (2.6 + luck[k] * 1.6) * seconds;
+      if (floating && (push[k] || push[k + 1] || speed[k] || speed[k + 1])) {
+        const pull = (2.6 + luck[i] * 1.6) * seconds;
         speed[k] = (speed[k] - push[k] * pull) * drag;
         speed[k + 1] = (speed[k + 1] - push[k + 1] * pull) * drag;
         push[k] += speed[k] * seconds;
@@ -332,14 +370,16 @@ export const makeDescent = ({ discs: [sun] }) => {
       scene.marks[d + 2] = size;
       scene.marks[d + 3] = size;
       // A cell knocked out of the grid tumbles, and squares up as it returns.
-      scene.marks[d + 4] = (push[k] + push[k + 1] * 0.6) * (0.02 + luck[k] * 0.03);
+      scene.marks[d + 4] = (push[k] + push[k + 1] * 0.6) * (0.02 + luck[i] * 0.03);
       d += STRIDE;
     }
     scene.count = d / STRIDE;
+    spread = most;
     if (floating && seconds > 0 && most < 0.15) {
       push.fill(0);
       speed.fill(0);
       floating = false;
+      redraw = true;
     }
     if (fading && change < 0.004) fading = false;
     return floating || fading || walking || falling || forgetting;
