@@ -16,7 +16,7 @@ export const advance = (scene, { page, begin, touch, press, stir, finish, second
 export const background = (makeScene, place, stride) => ({ discs, still, render, host }) => {
   let worker;
   try {
-    worker = new window.Worker(new window.URL('./flow-worker.js', import.meta.url), {
+    worker = new window.Worker(new window.URL('./flow-worker.js?v=3', import.meta.url), {
       type: 'module', name: host.dataset.drawing
     });
   } catch {
@@ -44,11 +44,12 @@ export const background = (makeScene, place, stride) => ({ discs, still, render,
     inFlight = null;
     moving = data.moving;
     marks = data.marks;
+    scene.calm = data.calm;
     // A resize or theme change may have superseded this frame.
     if (!pending?.page && !data.same) render(data);
   };
 
-  return {
+  const scene = {
     stride,
     slow: Boolean(place),
     same: true,
@@ -81,6 +82,7 @@ export const background = (makeScene, place, stride) => ({ discs, still, render,
       elapsed = 0;
       if (local) {
         moving = advance(local, frame);
+        scene.calm = local.calm;
         if (!local.same) render(local);
         return moving;
       }
@@ -89,4 +91,5 @@ export const background = (makeScene, place, stride) => ({ discs, still, render,
       return true;
     }
   };
+  return scene;
 };

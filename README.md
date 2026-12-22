@@ -65,7 +65,10 @@ the drawings.
 1. A drawing is an argument: the page's subject in a form you can touch. If it
    could sit on another page, it is the wrong drawing.
 2. Empty space (*ma*) comes first. It is where the reading happens.
-3. Everything is still until someone touches it, and rests again after.
+3. Nothing performs. Left alone, each thing does what it does in the world: the
+   river drifts on, the water goes still, the sun stays where it landed, the
+   needles settle. A hand hurries it or disturbs it, and then it goes back.
+   Essays come to rest, so that there is stillness to read in.
 4. Writing leads. An essay starts on the first screen, under its drawing.
 5. A drawing has one ground, one mark and one light, and the light stays small,
    around a twentieth of the picture. Colours come from the subject.
@@ -75,7 +78,7 @@ the drawings.
 
 | Page | What it is | Mark | Where the colours come from |
 | --- | --- | --- | --- |
-| Home (`river.js`) | Water passing stones. Each stone is an essay and bleeds its colour and mark into the river. | dots | Paper, ink, and whatever the essays bring |
+| Home (`river.js`) | Water passing stones. Each stone is an essay and bleeds its colour and mark into the river. Touch hurries it; it never stops, unless the reader has asked for less motion. | dots | Paper, ink, and whatever the essays bring |
 | Hallucinations (`water.js`) | The reflection, upside down, of a paper that is not there. Splash it and a different paper appears; splash it again and it is the moon. | strokes | `#0000ee`, the web's blue for a link nobody has opened |
 | Logistic regression (`descent.js`) | A sun walking downhill by gradient descent, every step still showing. The hill is the workbook's own error curve, from its 150 samples. | cells | The workbook's yellow (current values) and red (next values), at full strength |
 | 404 (`compass.js`) | Compass needles that would all point at the link home, and a magnet that misleads the ones near it. Drag it away and they recover. | needles | Safety orange, worn so that lost people can be found |

@@ -38,7 +38,32 @@ entrance.layout({ ...page, width: 1030 });
 entrance.step(0);
 assert.ok(entrance.count > full * 0.9, 'the entrance does not replay on resize');
 
-// The river stops by itself, stays still, and never runs through a stone.
+// Left alone, the river slows to an even drift and never stops.
+const steps = (seconds) => {
+  let taken = 0;
+  for (let i = 0; i < seconds * 60; i += 1) {
+    assert.ok(entrance.step(1 / 60), 'the river flows on');
+    if (!entrance.reuse) taken += 1;
+  }
+  return taken / seconds;
+};
+entrance.press(600, 300);
+steps(8);
+const drift = steps(4);
+assert.ok(drift > 5 && drift < 12, `the river drifts at ${drift} steps a second`);
+finite(entrance, 'the drifting river');
+assert.ok(entrance.calm, 'a drifting river says so, to save power');
+// Between two steps a mark turns the short way round.
+for (let i = 0; i < entrance.count * entrance.stride; i += entrance.stride) {
+  assert.ok(Math.abs(entrance.marks[i + 4] - entrance.marks[i + STRIDE + 2]) <= Math.PI + 0.001, 'a stroke spins the long way round');
+}
+
+entrance.touch(600, 300, 60, 0);
+entrance.step(1 / 60);
+assert.ok(!entrance.calm, 'a touch hurries it');
+
+// With less motion asked for, it stops by itself and stays still. It never runs
+// through a stone.
 const stones = [newDisc(), newDisc()];
 const river = makeRiver({ discs: stones, still: true });
 river.layout(page);

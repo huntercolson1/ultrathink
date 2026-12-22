@@ -7,7 +7,7 @@
 // and the line swells where it "sees" print. One line of water is one line of text.
 // Someone who has read the essay looks again, and sees water.
 
-import { STRIDE } from './dots.js?v=2';
+import { STRIDE } from './dots.js?v=3';
 
 const ROWS = 78;
 const COLUMNS = 200;

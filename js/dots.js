@@ -7,7 +7,7 @@ import { isMoving, moveDiscs } from './weight.js';
 
 // Nine numbers per mark: x, y, width, height, angle, roundness (0 is square,
 // 1 is fully round), red, green, blue. A stroke adds 2 for a join on the
-// left and 4 for a join on the right. River dots also carry their last x, y.
+// left and 4 for a join on the right. River dots also carry their last x, y, angle.
 export const STRIDE = 9;
 
 // A long, thin stroke wastes most of a square WebGL point. Fit a tight
@@ -31,14 +31,15 @@ attribute vec4 place;
 attribute vec2 form;
 attribute vec3 tint;
 attribute vec2 vertex;
-attribute vec2 previous;
+attribute vec3 previous;
 uniform float back;
 uniform vec2 size;
 uniform float ratio;
 ${VARYINGS}
 void main() {
-  vec2 center = mix(place.xy, previous, back);
-  turn = vec2(cos(form.x), sin(form.x));
+  vec2 center = mix(place.xy, previous.xy, back);
+  float angle = mix(form.x, previous.z, back);
+  turn = vec2(cos(angle), sin(angle));
   reach = place.zw * ratio * .5;
   corner = min(reach.x, reach.y) * min(form.y, 1.);
 #ifdef WATER
@@ -112,7 +113,7 @@ const connect = (canvas, stride) => {
   }
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   const attributes = [['place', 4, 0], ['form', 2, 4], ['tint', 3, 6]];
-  if (stride > STRIDE) attributes.push(['previous', 2, STRIDE]);
+  if (stride > STRIDE) attributes.push(['previous', 3, STRIDE]);
   attributes.forEach(([name, parts, from]) => {
     const slot = gl.getAttribLocation(program, name);
     gl.enableVertexAttribArray(slot);
@@ -151,6 +152,7 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
   let running = false;
   let last = 0;
   let shown = true;
+  let roused = false;
   const positions = elements.map(() => ({}));
 
   // The river can deliver its marks asynchronously. The stones always move
@@ -198,6 +200,13 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
       running = false;
       return;
     }
+    // A slow drift looks the same at 60 pictures a second as at 120, for half
+    // the power. A touch is answered at full speed.
+    if (scene.calm && !roused && now - last < 12) {
+      window.requestAnimationFrame(frame);
+      return;
+    }
+    roused = false;
     const seconds = Math.min(Math.max(now - last, 0) / 1000, 1 / 30);
     last = now;
     // Compile the shaders while the worker prepares the first frame.
@@ -210,6 +219,7 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
   };
 
   const wake = () => {
+    roused = true;
     if (running || !shown) return;
     running = true;
     last = performance.now();
