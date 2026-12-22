@@ -141,10 +141,30 @@ const readColor = (element, name) => {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 };
 
+const quietOf = (host) => host.parentElement.querySelector('[data-quiet]') ?? host;
+
+// The window a drawing has, and the words it leaves room for.
+export const measure = (host) => {
+  const box = host.getBoundingClientRect();
+  const words = quietOf(host).getBoundingClientRect();
+  return {
+    width: box.width,
+    height: box.height,
+    narrow: read(host, '--stacked') === '1',
+    right: words.right - box.left,
+    bottom: words.bottom - box.top
+  };
+};
+
+export const seat = (element, { x, y, r }) => {
+  element.style.width = `${r * 2}px`;
+  element.style.translate = `${x - r}px ${y - r}px`;
+};
+
 export const startDrawing = (host, makeScene, { intro, still }) => {
   const canvas = host.querySelector('canvas');
   const elements = [...host.querySelectorAll('[data-disc]')];
-  const quiet = host.parentElement.querySelector('[data-quiet]') ?? host;
+  const quiet = quietOf(host);
   const discs = elements.map(() => ({ x: 0, y: 0, r: 0, vx: 0, vy: 0, held: false, hand: { x: 0, y: 0 } }));
   let screen;
   let width = 0;
@@ -186,8 +206,7 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
     discs.forEach(({ x, y, r }, i) => {
       const last = positions[i];
       if (last.x === x && last.y === y && last.r === r) return;
-      if (last.r !== r) elements[i].style.width = `${r * 2}px`;
-      elements[i].style.translate = `${x - r}px ${y - r}px`;
+      seat(elements[i], discs[i]);
       last.x = x;
       last.y = y;
       last.r = r;
@@ -196,7 +215,7 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
   };
 
   const frame = (now) => {
-    if (!shown || host.parentElement.hasAttribute('data-opening')) {
+    if (!shown) {
       running = false;
       return;
     }
@@ -230,15 +249,11 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
     const box = host.getBoundingClientRect();
     const words = quiet.getBoundingClientRect();
     const link = quiet.querySelector('[data-goal]')?.getBoundingClientRect() ?? words;
-    width = box.width;
-    height = box.height;
-    const narrow = read(host, '--stacked') === '1';
+    const page = measure(host);
+    const { narrow } = page;
+    ({ width, height } = page);
     scene.layout({
-      width,
-      height,
-      narrow,
-      right: words.right - box.left,
-      bottom: words.bottom - box.top,
+      ...page,
       edge: (narrow ? words.left + parseFloat(read(quiet, 'padding-left')) : words.right) - box.left,
       goal: { x: link.left + link.width / 2 - box.left, y: link.top + link.height / 2 - box.top },
       color: {

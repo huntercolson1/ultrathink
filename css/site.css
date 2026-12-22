@@ -71,13 +71,86 @@
   }
 }
 
-@view-transition {
-  navigation: auto;
+::view-transition {
+  background: var(--paper);
 }
 
 ::view-transition-group(*) {
-  animation-duration: 0.4s;
+  animation-duration: 0.45s;
   animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+}
+
+/* One page's words are gone before the next one's can be read. */
+::view-transition-old(root) {
+  animation-duration: 0.2s;
+}
+
+/* An essay's title and drawing keep their size and are only uncovered. */
+::view-transition-old(title),
+::view-transition-new(title),
+::view-transition-old(stone),
+::view-transition-new(stone) {
+  width: auto;
+  height: auto;
+}
+
+/* Opening: a window full of colour draws back to the essay's drawing. What is
+   on it waits for the title to pass. */
+::view-transition-image-pair(stone) {
+  overflow: clip;
+}
+
+::view-transition-old(stone) {
+  animation: none;
+}
+
+/* Its own animation, since the browser's adds the two colours together. */
+::view-transition-new(stone) {
+  animation: enter 0.3s 0.3s both;
+}
+
+/* With no stone at the other end, a drawing fades like the rest of the page. */
+::view-transition-old(stone):only-child {
+  animation: leave 0.2s both;
+}
+
+::view-transition-new(stone):only-child {
+  animation-delay: 0s;
+}
+
+/* Going home: the drawing empties, then closes into its stone, and the rest
+   appears around it. */
+:root:has(.home)::view-transition-new(root) {
+  animation-delay: 0.12s;
+  animation-duration: 0.33s;
+  animation-fill-mode: both;
+}
+
+:root:has(.home)::view-transition-image-pair(stone) {
+  background: var(--stone);
+  animation: close 0.45s cubic-bezier(0.3, 0, 0.1, 1) both;
+}
+
+:root:has(.home)::view-transition-old(title),
+:root:has(.home)::view-transition-old(stone) {
+  animation: leave 0.15s both;
+}
+
+:root:has(.home)::view-transition-new(stone) {
+  display: none;
+}
+
+@keyframes close {
+  from { border-radius: 0; }
+  to { border-radius: 50%; }
+}
+
+@keyframes enter {
+  from { opacity: 0; }
+}
+
+@keyframes leave {
+  to { opacity: 0; }
 }
 
 *,
@@ -307,12 +380,36 @@ td {
   color: var(--ink);
 }
 
-/* A stone opening into its essay. */
-.stone.is-opening {
+/* So that it is the same shape here as at the top of its essay. */
+.title,
+.entry .title a {
+  width: fit-content;
+}
+
+.entry .title {
+  width: auto;
+}
+
+.entry .title a {
+  display: flow-root;
+}
+
+.post h1 {
+  view-transition-name: title;
+}
+
+.post .poster {
+  view-transition-name: stone;
+}
+
+/* A stone opening into its essay. Its colour covers everything but the title. */
+.curtain {
+  position: fixed;
+  inset: 0;
   z-index: 2;
 }
 
-[data-opening] header,
+[data-opening] .home header,
 [data-opening] .entry:not(.is-opening),
 .entry.is-opening p {
   opacity: 0;
@@ -322,6 +419,32 @@ td {
 .entry.is-opening {
   color: var(--on);
   transition: color 0.3s 0.2s;
+}
+
+/* The colour starts under this title, so it changes at once. */
+.more .entry.is-opening {
+  position: relative;
+  z-index: 3;
+  transition: color 0.15s;
+}
+
+/* Only the colour and the title are carried to the next page. */
+[data-opening="done"] body {
+  visibility: hidden;
+}
+
+[data-opening="done"] :is(.post h1, .post .poster) {
+  view-transition-name: none;
+}
+
+[data-opening="done"] .curtain {
+  visibility: visible;
+  view-transition-name: stone;
+}
+
+[data-opening="done"] .is-opening .title a {
+  visibility: visible;
+  view-transition-name: title;
 }
 
 .line {
@@ -539,9 +662,5 @@ td {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-
-  @view-transition {
-    navigation: none;
   }
 }
