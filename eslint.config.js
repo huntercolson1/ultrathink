@@ -10,17 +10,8 @@ export default [
       globals: {
         document: 'readonly',
         window: 'readonly',
-        HTMLElement: 'readonly',
-        IntersectionObserver: 'readonly',
-        fetch: 'readonly',
         console: 'readonly',
-        performance: 'readonly',
-        requestAnimationFrame: 'readonly',
-        localStorage: 'readonly',
-        setTimeout: 'readonly',
-        clearTimeout: 'readonly',
-        navigator: 'readonly',
-        DOMParser: 'readonly'
+        performance: 'readonly'
       }
     },
     rules: {

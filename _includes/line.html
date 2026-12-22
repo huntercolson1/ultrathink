@@ -1,0 +1,22 @@
+{%- comment -%}
+  One segment per section (h2), sized by its word count.
+  Pass post (for its url) and body (its rendered HTML).
+{%- endcomment -%}
+{%- assign parts = include.body | split: '<h2' -%}
+{%- assign slug = include.post.url | replace: '/', ' ' | strip | replace: ' ', '-' -%}
+{%- assign from = 0 -%}
+<nav class="line" data-line aria-label="Sections of {{ include.post.title | escape }}" style="view-transition-name:line-{{ slug }}">
+{%- for part in parts -%}
+  {%- if forloop.first -%}
+    {%- assign id = 'top' -%}{%- assign label = 'Introduction' -%}{%- assign text = part -%}
+  {%- else -%}
+    {%- assign id = part | split: 'id="' | slice: 1 | first | split: '"' | first -%}
+    {%- capture heading -%}<h2{{ part | split: '</h2>' | first }}</h2>{%- endcapture -%}
+    {%- assign label = heading | strip_html -%}
+    {%- capture text -%}<h2{{ part }}{%- endcapture -%}
+  {%- endif -%}
+  {%- assign words = text | strip_html | number_of_words | at_least: 1 -%}
+  <a href="{{ include.post.url | relative_url }}#{{ id }}" data-id="{{ id }}" data-words="{{ words }}" style="--from:{{ from }};--words:{{ words }}"><span>{{ label }}</span></a>
+  {%- assign from = from | plus: words -%}
+{%- endfor -%}
+</nav>

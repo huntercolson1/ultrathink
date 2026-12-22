@@ -1,17 +1,43 @@
 ---
 layout: default
-title: Hunter Colson — Medicine, Machine Learning, and Notes
+title: Hunter Colson
 description: Medical student writing about medicine, software, and machine learning.
 permalink: /
 ---
-<section class="hero">
-  <h1 class="sr-only">Hunter Colson</h1>
-  <canvas class="field" data-field="{{ site.home_object | default: 'band' }}" aria-hidden="true"></canvas>
-</section>
-
-<section class="index">
-  <div class="feed feed--{{ site.list_style | default: 'rows' }}">
-    {% assign recent_writing = site.posts | concat: site.tutorials | sort: "date" | reverse %}
-    {% for post in recent_writing limit:8 %}{% include entry.html post=post %}{% endfor %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Person",
+  "name": "Hunter Colson",
+  "url": "{{ site.url }}{{ site.baseurl }}",
+  "sameAs": ["{{ site.data.about.social.github }}", "{{ site.data.about.social.linkedin }}"],
+  "jobTitle": "Medical Student",
+  "worksFor": { "@type": "Organization", "name": "University of Kentucky College of Medicine" },
+  "alumniOf": { "@type": "Organization", "name": "University of Kentucky" },
+  "email": "{{ site.data.about.email }}",
+  "description": "{{ site.data.about.tagline }}"
+}
+</script>
+{% assign writing = site.posts | concat: site.tutorials | sort: "date" | reverse %}
+<div class="home" data-home>
+  <div class="drawing" data-drawing="river">
+    <canvas aria-hidden="true"></canvas>
+    {% for post in writing limit: 6 %}<a class="disc stone {{ post.drawing }}" data-disc data-opens="{{ post.url | relative_url }}" href="{{ post.url | relative_url }}" tabindex="-1" aria-hidden="true"></a>
+    {% endfor %}
   </div>
-</section>
+  <div class="words" data-quiet>
+    <header>
+      <h1>Hunter Colson</h1>
+      <p>{{ site.data.about.bio | replace: ' I ', ' I&nbsp;' }}</p>
+      <p>I’m on <a href="{{ site.data.about.social.github }}">GitHub</a> and <a href="{{ site.data.about.social.linkedin }}">LinkedIn</a>, or you can <a href="mailto:{{ site.data.about.email }}">email me</a>.</p>
+    </header>
+    <div class="entries">
+      {% for post in writing %}
+      <article class="entry {{ post.drawing }}" data-post="{{ post.url | relative_url }}">
+        {% include title.html post=post %}
+        <p>{{ post.subtitle | default: post.description }}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</div>

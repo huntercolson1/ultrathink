@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const contentDirs = ['_posts', '_tutorials'];
@@ -8,6 +8,7 @@ const rawDisplayMathPattern =
 const requiredFields = ['title', 'date', 'author'];
 const summaryFields = ['subtitle', 'description'];
 const errors = [];
+const drawings = new Map([['river', 'the home page'], ['compass', 'the page for wrong addresses']]);
 
 const splitFrontMatter = (source) => {
   if (!source.startsWith('---\n')) return { frontMatter: '', body: source };
@@ -57,6 +58,19 @@ const checkContentFile = (dir, file) => {
   if (!summaryFields.some((field) => hasFrontMatterField(frontMatter, field))) {
     errors.push(`${path}: add either "subtitle" or "description" front matter.`);
   }
+
+  // Every post has a drawing of its own, and a picture for when it is shared.
+  const drawing = frontMatter.match(/^drawing:\s*(\S+)/m)?.[1];
+  const slug = file.replace(/^\d{4}-\d\d-\d\d-/, '').replace(/\.\w+$/, '');
+  if (!drawing) errors.push(`${path}: add "drawing", a drawing made for this post.`);
+  else {
+    if (drawings.has(drawing)) errors.push(`${path}: "${drawing}" already belongs to ${drawings.get(drawing)}.`);
+    drawings.set(drawing, path);
+    if (!existsSync(`js/${drawing}.js`)) errors.push(`${path}: js/${drawing}.js does not exist.`);
+    if (!existsSync(`assets/icons/${drawing}.svg`)) errors.push(`${path}: assets/icons/${drawing}.svg does not exist.`);
+  }
+  if (!hasFrontMatterField(frontMatter, 'picture')) errors.push(`${path}: add "picture", a sentence describing the drawing.`);
+  if (!existsSync(`assets/share/${slug}.png`)) errors.push(`${path}: no image for sharing; run "npm run share".`);
 
   if (source.includes(replacementChar)) {
     errors.push(`${path}: contains hidden object replacement character.`);

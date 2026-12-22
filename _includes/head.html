@@ -7,24 +7,32 @@
 <title>{{ page.title | default: site.title }}</title>
 {% assign asset_version = site.time | date: "%s" %}
 
-<meta property="og:type" content="website">
+{% assign card = 'home' %}
+{% if page.layout == 'post' %}{% assign card = page.url | split: '/' | last %}{% endif %}
+{% assign picture = '/assets/share/' | append: card | append: '.png' | relative_url | prepend: site.url %}
+<meta property="og:type" content="{% if page.date %}article{% else %}website{% endif %}">
+<meta property="og:site_name" content="Hunter Colson">
 <meta property="og:url" content="{{ site.url }}{{ site.baseurl }}{{ page.url }}">
-<meta property="og:title" content="{{ page.title | default: site.title }}">
-<meta property="og:description" content="{{ page.description | default: site.description }}">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="{{ page.title | default: site.title }}">
-<meta name="twitter:description" content="{{ page.description | default: site.description }}">
+<meta property="og:title" content="{{ page.title | default: site.title | escape }}">
+<meta property="og:description" content="{{ page.subtitle | default: page.description | default: site.description | escape }}">
+<meta property="og:image" content="{{ picture }}?v={{ asset_version }}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{ page.picture | default: 'Black dots flowing like water around a blue stone and a pink stone, curling into eddies behind them.' | escape }}">
+<meta name="twitter:card" content="summary_large_image">
 
 <link rel="canonical" href="{{ site.url }}{{ site.baseurl }}{{ page.url }}">
 <link rel="sitemap" type="application/xml" href="{{ '/sitemap.xml' | relative_url }}">
 <link rel="alternate" type="application/rss+xml" title="{{ site.title }}" href="{{ '/feed.xml' | relative_url }}">
-<link rel="icon" type="image/svg+xml" href="{{ '/assets/icons/dot.svg' | relative_url }}">
+<link rel="icon" sizes="32x32" href="{{ '/favicon.ico' | relative_url }}">
+<link rel="icon" type="image/svg+xml" href="{{ page.drawing | default: 'home' | prepend: '/assets/icons/' | append: '.svg' | relative_url }}">
+<link rel="apple-touch-icon" href="{{ '/assets/icons/touch.png' | relative_url }}">
 
-<link rel="preload" href="{{ '/assets/fonts/space-grotesk-v22-latin-500.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="{{ '/assets/fonts/pixelify-sans-v3-latin-regular.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ '/css/site.css' | relative_url }}?v={{ asset_version }}">
+<script type="module" blocking="render" src="{{ '/js/main.js' | relative_url }}?v={{ asset_version }}"></script>
 
-{% if page.layout == "post" or page.math %}
+{% if content contains '\(' or content contains '\[' %}
 <script>
   MathJax = {
     tex: {

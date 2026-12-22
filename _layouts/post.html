@@ -1,23 +1,28 @@
 ---
 layout: default
 ---
-{% assign word_count = content | number_of_words %}
-{% assign reading_minutes = word_count | plus: 199 | divided_by: 200 %}
-{% if reading_minutes < 1 %}{% assign reading_minutes = 1 %}{% endif %}
-{% assign post_index_url = "/blog/" %}{% assign post_index_label = "Writing" %}
-{% if page.collection == "tutorials" %}{% assign post_index_url = "/tutorials/" %}{% assign post_index_label = "Tutorials" %}{% endif %}
-
-<header class="intro intro--post">
-  <h1>{{ page.title }}</h1>
-  {% if page.subtitle %}<p class="lede">{{ page.subtitle }}</p>{% endif %}
-  <p class="meta"><time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%B %-d, %Y" }}</time>, {{ reading_minutes }} minute read</p>
-</header>
-<canvas class="field banner" data-field="band" data-seed="{{ page.title | escape }}" aria-hidden="true"></canvas>
-
-<article class="prose post-content">
-  {{ content }}
+{% assign slug = page.url | replace: '/', ' ' | strip | replace: ' ', '-' %}
+<article class="post {{ page.drawing }}">
+  <header class="poster">
+    <div class="drawing" data-drawing="{{ page.drawing }}">
+      <canvas aria-hidden="true"></canvas>
+      {% if page.drawing == "descent" %}<i class="disc" data-disc></i>{% endif %}
+    </div>
+    <div class="words" data-quiet>
+      <p class="name"><a href="{{ '/' | relative_url }}">Hunter Colson</a></p>
+      <h1 class="title" style="view-transition-name:title-{{ slug }}">{{ page.title }}</h1>
+      <p>{{ page.subtitle | default: page.description }}</p>
+      <p><time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%B %Y" }}</time></p>
+    </div>
+  </header>
+  {% include line.html post=page body=content %}
+  <div class="prose" data-prose>
+    {{ content }}
+  </div>
+  <div class="mark" role="img" aria-label="Signed HC"></div>
 </article>
 
-<nav class="post-end" aria-label="After this post">
-  <a href="{{ post_index_url | relative_url }}">All {{ post_index_label | downcase }}</a>
-</nav>
+{% assign others = site.posts | concat: site.tutorials | sort: "date" | reverse %}
+<section class="more" aria-label="More writing">
+  {% for post in others %}{% unless post.url == page.url %}<div class="entry {{ post.drawing }}">{% include title.html post=post %}</div>{% endunless %}{% endfor %}
+</section>

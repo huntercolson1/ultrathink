@@ -1,20 +1,4 @@
 ---
-layout: default
-title: Writing — Hunter Colson
-description: Essays and notes by Hunter Colson.
+layout: redirect
 permalink: /blog/
 ---
-
-<section class="intro">
-  <h1>Writing</h1>
-</section>
-
-<section class="index">
-  {% if site.posts.size > 5 %}{% include tag-filter.html %}{% endif %}
-  <div class="feed feed--{{ site.list_style | default: 'rows' }}" id="blog-feed">
-    {% if site.posts == empty %}<p class="empty">No posts yet.</p>{% else %}
-    {% for post in site.posts %}{% include entry.html post=post %}{% endfor %}
-    <p class="empty" data-blog-empty role="status" hidden>No posts match this tag.</p>
-    {% endif %}
-  </div>
-</section>

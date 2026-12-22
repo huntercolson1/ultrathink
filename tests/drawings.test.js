@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import { makeCompass } from '../js/compass.js';
+import { makeDescent } from '../js/descent.js';
+import { STRIDE } from '../js/dots.js';
+import { makeRiver } from '../js/river.js';
+import { makeWater } from '../js/water.js';
+
+const color = { ground: [1, 1, 1], dot: [0, 0, 0], light: [1, 1, 0], discs: [[0, 0, 1], [1, 0, 0]] };
+const page = { width: 1000, height: 700, narrow: false, right: 300, edge: 300, bottom: 210, goal: { x: 60, y: 190 }, color, shapes: ['stroke', 'cell'] };
+const newDisc = () => ({ x: 0, y: 0, r: 0, vx: 0, vy: 0, held: false, hand: { x: 0, y: 0 } });
+
+const settle = (scene, name) => {
+  for (let i = 0; i < 6000; i += 1) if (!scene.step(1 / 60)) return i;
+  return assert.fail(`${name} never comes to rest`);
+};
+const finite = (scene, name) => assert.ok(scene.marks.every(Number.isFinite), `${name} has a dot with no position`);
+
+// The river stops by itself, stays still, and never runs through a stone.
+const stones = [newDisc(), newDisc()];
+const river = makeRiver({ discs: stones, still: true });
+river.layout(page);
+settle(river, 'river');
+finite(river, 'river');
+const frozen = river.marks.slice();
+river.step(1 / 60);
+assert.deepEqual(river.marks, frozen, 'a river at rest does not move');
+for (let i = 0; i < river.marks.length; i += STRIDE) {
+  stones.forEach(({ x, y, r }) => assert.ok(Math.hypot(river.marks[i] - x, river.marks[i + 1] - y) > r, 'a dot is inside a stone'));
+}
+river.touch(600, 300, 20, 0);
+assert.ok(river.step(1 / 60), 'touching the river starts the clock');
+settle(river, 'river');
+
+// A light touch disturbs the reflection but the same one returns. A real
+// splash and it comes back as something else.
+const water = makeWater();
+water.layout(page);
+settle(water, 'water');
+const lit = () => water.marks.filter((_, i) => i % STRIDE === 3).map((size) => (size > 2.5 ? 1 : 0));
+const first = lit();
+water.touch(20, 690, 3, 0);
+settle(water, 'water');
+assert.deepEqual(lit(), first, 'a light touch does not change the reflection');
+water.press(420, 480);
+settle(water, 'water');
+assert.notDeepEqual(lit(), first, 'a splash changes the reflection');
+finite(water, 'water');
+
+// Every paper stays inside its own margins.
+for (let sheet = 0; sheet < 5; sheet += 1) {
+  water.press(420, 480);
+  settle(water, 'water');
+  for (let i = 0; i < water.marks.length; i += STRIDE) {
+    if (water.marks[i + 3] < 2.5) continue;
+    const [left, right] = [-0.5, 0.5].map((side) => water.marks[i] + side * water.marks[i + 2]);
+    assert.ok(left > 292 && right < 715, `paper ${sheet} runs from ${left} to ${right}`);
+  }
+}
+
+// Read the essay and nothing is there, however hard it is splashed.
+water.finish(false);
+settle(water, 'water');
+water.press(420, 480);
+settle(water, 'water');
+assert.ok(!lit().includes(1), 'the paper is gone');
+
+// Wherever the sun is dropped, it walks to the same lowest point.
+const sun = newDisc();
+const descent = makeDescent({ discs: [sun] });
+descent.layout(page);
+settle(descent, 'descent');
+const bottom = [sun.x, sun.y];
+[[80, 100], [900, 60], [500, 400], [440, 200]].forEach(([x, y]) => {
+  sun.held = true;
+  sun.x = x;
+  sun.y = y;
+  descent.step(1 / 60);
+  sun.held = false;
+  settle(descent, 'descent');
+  assert.ok(Math.hypot(sun.x - bottom[0], sun.y - bottom[1]) < 4, `dropped at ${x},${y} it ended at ${sun.x},${sun.y}, not ${bottom}`);
+});
+finite(descent, 'descent');
+
+// Read the essay and the steps go, but the sun and the hill stay.
+const inked = () => descent.marks.filter((_, i) => i % STRIDE === 2 && descent.marks[i] > 2).length;
+const withSteps = inked();
+const where = [sun.x, sun.y];
+descent.finish(false);
+settle(descent, 'descent');
+assert.ok(inked() < withSteps * 0.9 && inked() > 0, 'the steps are gone and the hill is not');
+assert.ok(Math.hypot(sun.x - where[0], sun.y - where[1]) < 1, 'the sun has not moved');
+
+// A magnet pulls the needles near it. Brushed, they all settle back, and those
+// the magnet leaves behind find the link home.
+const magnet = newDisc();
+const compass = makeCompass({ discs: [magnet] });
+compass.layout(page);
+settle(compass, 'compass');
+const lured = compass.marks.slice();
+compass.begin();
+compass.touch(600, 400, 20, 8);
+for (let i = 0; i < 90; i += 1) compass.step(1 / 60);
+assert.notDeepEqual(compass.marks, lured, 'the needles move');
+settle(compass, 'compass');
+compass.marks.forEach((value, i) => {
+  const turn = i % STRIDE === 4 ? Math.sin((value - lured[i]) / 2) : value - lured[i];
+  assert.ok(Math.abs(turn) < 0.2, 'every needle settles back');
+});
+finite(compass, 'compass');
+// Needles pointing somewhere other than home, within and beyond the magnet's reach.
+const strays = () => {
+  const count = { near: 0, far: 0 };
+  for (let i = 0; i < compass.marks.length; i += STRIDE * 2) {
+    const [x, y, wide, , angle] = compass.marks.subarray(i, i + 5);
+    const home = Math.atan2(page.goal.y - y, page.goal.x - x);
+    const where = Math.hypot(x - magnet.x, y - magnet.y) > magnet.r * 5 ? 'far' : 'near';
+    if (wide > 0 && Math.cos(angle - home) < 0.9) count[where] += 1;
+  }
+  return count;
+};
+assert.ok(strays().near > 50, 'the magnet misleads the needles near it');
+assert.equal(strays().far, 0, 'and none of the others');
+magnet.x = page.width - magnet.r;
+magnet.y = page.height - magnet.r;
+settle(compass, 'compass');
+assert.equal(strays().far, 0, 'the needles it leaves behind find home again');
+
+console.log('drawings: all passed');
