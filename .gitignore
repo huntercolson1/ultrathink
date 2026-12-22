@@ -1,6 +1,5 @@
 # Build artifacts
 node_modules/
-dist/
 _site/
 .jekyll-cache/
 .sass-cache/
@@ -34,17 +33,8 @@ __pycache__/
 *.tmp
 *.temp
 tmp/
-reports/
-research-scratchpads/
-shadcn-preview/
 .playwright-mcp/
 .agents/
-skills-lock.json
-/.tmp-*.png
-/main-cleanup-*.png
-/output-*.png
-/pixel-grid-mobile.png
-/ultrathink-*.png
 
 # Environment files
 .env
@@ -54,4 +44,3 @@ skills-lock.json
 # IDE
 *.sublime-project
 *.sublime-workspace
-output/
