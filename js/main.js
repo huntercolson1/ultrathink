@@ -3,11 +3,11 @@ import { startDrawing } from './dots.js?v=3';
 // Only load the code for the drawing on this page.
 const DRAWINGS = {
   river: async () => {
-    const [{ makeRiver, placeStones, RIVER_STRIDE }, { background }, { openThroughStones }] = await Promise.all([
+    const [{ makeRiver, placeStones, RIVER_STRIDE, makeInlet }, { background }, { openThroughStones }] = await Promise.all([
       import('./river.js?v=3'), import('./flow.js?v=3'), import('./open.js')
     ]);
     openThroughStones(document.querySelector('[data-home]'));
-    return background(makeRiver, placeStones, RIVER_STRIDE);
+    return background(makeRiver, placeStones, RIVER_STRIDE, makeInlet);
   },
   water: async () => {
     const [{ makeWater }, { background }] = await Promise.all([import('./water.js'), import('./flow.js?v=3')]);
