@@ -23,6 +23,8 @@ class Page(HTMLParser):
             if attrs['id'] in self.ids:
                 errors.append(f'{self.path}: duplicate id {attrs["id"]}')
             self.ids.add(attrs['id'])
+        if attrs.get('property') == 'og:image':
+            self.refs.append(attrs['content'])
         for key in ('href', 'src', 'poster'):
             if attrs.get(key):
                 self.refs.append(attrs[key])

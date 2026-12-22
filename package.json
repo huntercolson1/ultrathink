@@ -8,12 +8,12 @@
     "lint:css": "stylelint \"css/**/*.css\"",
     "lint:js": "eslint \"js/**/*.js\"",
     "lint:html": "htmlhint \"_site/**/*.html\"",
-    "test:tags": "node tests/tag-utils.test.js && node tests/tag-index.test.js",
     "prepublish:posts": "node tools/check-posts.mjs",
-    "test": "npm run lint:css && npm run lint:js && npm run test:tags && npm run test:ui && npm run prepublish:posts",
+    "test": "npm run lint:css && npm run lint:js && npm run test:unit && npm run prepublish:posts",
     "build": "bundle exec jekyll build",
-    "test:ui": "node tests/scroll-header.test.js",
-    "check:site": "python3 tools/check-built-site.py"
+    "share": "node tools/share.mjs",
+    "check:site": "python3 tools/check-built-site.py",
+    "test:unit": "node tests/line.test.js && node tests/colour.test.js && node tests/weight.test.js && node tests/drawings.test.js"
   },
   "repository": {
     "type": "git",

@@ -1,75 +1,34 @@
-import { initPostEnhancements } from './post.js?v=quality-20260905b';
-import { initBlogTags } from './blog-tags.js?v=quality-20260905b';
-import { initHeroScramble } from './hero-scramble.js?v=quality-20260905b';
-import { initHomeLab } from './home-lab.js?v=quality-20260905b';
-import {
-  initNav,
-  initScrollHeader,
-  initScrollBehavior,
-  initThemeToggle
-} from './ui.js?v=quality-20260905b';
+import { makeCompass } from './compass.js';
+import { startDrawing } from './dots.js';
+import { makeDescent } from './descent.js';
+import { followLine } from './line.js';
+import { openThroughStones } from './open.js';
+import { makeRiver } from './river.js';
+import { makeWater } from './water.js';
 
-const initExternalLinksInMain = () => {
-  const main = document.querySelector('main');
-  if (!main) return;
+const DRAWINGS = { river: makeRiver, water: makeWater, descent: makeDescent, compass: makeCompass };
 
-  const links = main.querySelectorAll('a[href]');
-  links.forEach((link) => {
-    const href = link.getAttribute('href');
-    if (!href || href.startsWith('#')) return;
+const home = document.querySelector('[data-home]');
+if (home) openThroughStones(home);
 
-    let parsed;
+const host = document.querySelector('[data-drawing]');
+if (host) {
+  // Each drawing moves once when it is first met, to show that it can. A browser
+  // that blocks storage meets it afresh every time.
+  const meet = () => {
+    const met = `met:${window.location.pathname}`;
     try {
-      parsed = new window.URL(href, window.location.href);
+      const before = window.sessionStorage.getItem(met);
+      window.sessionStorage.setItem(met, '1');
+      return !before;
     } catch {
-      return;
+      return true;
     }
+  };
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finish = startDrawing(host, DRAWINGS[host.dataset.drawing], { still, intro: meet() && !still });
 
-    if (!['http:', 'https:'].includes(parsed.protocol)) return;
-    if (parsed.origin === window.location.origin) return;
-
-    if (link.getAttribute('target') !== '_blank') {
-      link.setAttribute('target', '_blank');
-    }
-
-    const relValues = new Set(
-      (link.getAttribute('rel') || '')
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((value) => value.toLowerCase())
-    );
-    relValues.add('noopener');
-    relValues.add('noreferrer');
-    link.setAttribute('rel', Array.from(relValues).join(' '));
-  });
-};
-
-const boot = () => {
-  try {
-    const header = document.querySelector('.pin-nav');
-    if (header) {
-      initNav(header);
-      initScrollHeader(header);
-    }
-    initScrollBehavior();
-    initBlogTags();
-    initPostEnhancements();
-    initExternalLinksInMain();
-    initHeroScramble();
-    initHomeLab();
-
-    // Initialize theme toggle button
-    const themeToggle = document.querySelector('[data-theme-toggle]');
-    if (themeToggle) {
-      initThemeToggle(themeToggle);
-    }
-  } catch (error) {
-    console.error('Main.js: Error in boot', error);
-  }
-};
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', boot, { once: true });
-} else {
-  boot();
+  // An essay changes its drawing once, when it has been read.
+  const prose = document.querySelector('[data-prose]');
+  if (prose) followLine(document.querySelector('[data-line]'), prose, finish);
 }

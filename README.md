@@ -8,23 +8,23 @@ The site is a static Jekyll project. There is no application backend or database
 
 - Essays, posts, and tutorials written in Markdown.
 - Jekyll layouts and includes that define the site structure.
-- Small browser scripts for navigation, tag filtering, table-of-contents behavior, and homepage interactions.
-- Site styles, fonts, icons, and downloads.
+- Small browser scripts for the reading line and the dot drawings.
+- Site styles, icons, and downloads.
 - Lightweight validation scripts for checking posts and front-end code.
 
 ## Repository Map
 
 ```text
 _config.yml        Jekyll configuration, collections, and build excludes
-_data/             Site navigation and structured page data
+_data/             Bio and contact links
 _includes/         Shared Jekyll partials
 _layouts/          Page and post layouts
 _posts/            Published blog posts
 _tutorials/        Published tutorials
-assets/            Site fonts, downloads, and icons
+assets/            Downloads and icons
 css/               Site stylesheets
-js/                Browser modules for navigation, filtering, TOC, and homepage effects
-pages/             Top-level listing pages
+js/                Browser modules for the reading line and the dot drawings
+pages/             Redirects from old addresses
 tests/             JavaScript unit checks
 tools/             Validation helpers
 ```
@@ -56,17 +56,97 @@ bundle exec jekyll build
 
 ## Front-end responsibilities
 
-- `js/main.js` starts the page and handles external links.
-- `js/ui.js` owns navigation, the scrolling header, anchors, and theme controls.
-- `js/post.js` owns the article contents drawer and current-section tracking.
-- `js/blog-tags.js` filters the existing listing markup; there is no duplicate JSON feed.
-- `js/utils.js` contains shared focus and scroll helpers.
-- `js/hero-scramble.js` and `js/home-lab.js` preserve the homepage effects.
+The site is a home page plus the posts it lists. `/blog/`, `/tutorials/` and
+`/about/` redirect home. Type is the system font at one size; colour belongs to
+the drawings.
 
-The stylesheets are plain CSS; no CSS compiler is needed. Theme selection runs in
-`_includes/head.html` before first paint. Core controls initialize without waiting
-for fonts. Keep the version strings on module imports aligned when releasing a
-script change, so browsers receive the updated dependency graph.
+## The idea
+
+1. A drawing is an argument: the page's subject in a form you can touch. If it
+   could sit on another page, it is the wrong drawing.
+2. Empty space (*ma*) comes first. It is where the reading happens.
+3. Everything is still until someone touches it, and rests again after.
+4. Writing leads. An essay starts on the first screen, under its drawing.
+5. A drawing has one ground, one mark and one light, and the light stays small,
+   around a twentieth of the picture. Colours come from the subject.
+6. Reading changes the picture, once. After the last line the drawing shows what
+   the essay taught: the paper in the water is gone; the sun stays and the steps
+   that led there do not.
+
+| Page | What it is | Mark | Where the colours come from |
+| --- | --- | --- | --- |
+| Home (`river.js`) | Water passing stones. Each stone is an essay and bleeds its colour and mark into the river. | dots | White, black, and whatever the essays bring |
+| Hallucinations (`water.js`) | The reflection, upside down, of a paper that is not there. Splash it and a different paper appears. | strokes | `#0000ee`, the web's blue for a link nobody has opened |
+| Logistic regression (`descent.js`) | A sun walking downhill by gradient descent, every step still showing. The hill is the workbook's own error curve, from its 150 samples. | cells | The workbook's yellow (current values) and red (next values), at full strength |
+| 404 (`compass.js`) | Compass needles that would all point at the link home, and a magnet that misleads the ones near it. Drag it away and they recover. | needles | Safety orange, worn so that lost people can be found |
+
+### The system
+
+- Type: one size, 17px on a 26px line, in two weights (400, 600). Grey only for
+  what can be skipped.
+- Space: `--step` is one line, 26px. Vertical gaps are a half, 1, 2, 3 or 4 steps.
+- Columns: a margin (`--edge`, 32px, or 24px on small screens), the words
+  (`--words`, 396px) and the reading column (`--measure`, 584px). A drawing's
+  subject lines up with the reading column.
+- Colour: each page has a ground, words, marks and a light. No page gets a fifth.
+  `tests/colour.test.js` checks contrast, and that no two essays are close in hue.
+
+Colours held for essays that earn them. They are not in the stylesheet until then:
+
+| From | Ground | Words | Marks | Light | Tint (light, dark) |
+| --- | --- | --- | --- | --- | --- |
+| The operating room: green, because eyes full of red see green | `#7adfb0` | `#00281b` | `#00764f` | `#ff4b3a` | `#00704b`, `#5fcf9f` |
+| Iodine, and the blue-black it turns when it finds starch | `#f5a300` | `#2e1200` | `#9c4200` | `#1b1464` | `#955400`, `#f5a300` |
+| Copper sulfate, and the copper that comes out of it | `#5fc9f2` | `#00243d` | `#0067b0` | `#d95f26` | `#0067a8`, `#5fc9f2` |
+
+### Patterns
+
+- The site is the water and an essay is a stone. The stone is the same one
+  everywhere: in the river, beside the title, opening to fill the window, and in
+  the browser tab. The site's own icon is a stone made of particles, in black and
+  white (white on dark tabs), because colour belongs to essays.
+- An essay's icon is two discs: its ground, and its light where it sits in the
+  drawing. Nothing else survives at 16 pixels.
+- The object is the control. Drag what looks like a thing, press or stroke what
+  looks like a surface. No buttons, no instructions, and nothing needed to read
+  is behind them.
+- Pointing at a title stirs its stone, and pointing at a stone marks its title.
+  Keyboard focus does the same as pointing.
+- Things have weight (`js/weight.js`), and size is mass. Big discs trail the
+  hand, are harder to stop, and shove small ones aside. The sun falls. Weight is
+  shown by movement, never by shadows.
+- Texture comes from marks. No grain laid over things, no gradients, blur or shadows.
+- Nothing imitates a hand. The one hand-drawn thing is the mark that signs each
+  essay, an H and a C sharing a stroke. The movement is Hunter's, kept in
+  `tools/mark.json`, with the tremor smoothed; only the grain is computed. It
+  appears nowhere else. A sketch in an essay would have to be a real one too.
+- The frame never varies: type, spacing, columns, where the title sits. The
+  drawing always does: subject, colours, mark and physics.
+- One drawing to a page, then writing.
+
+There is no wordmark. The name in plain type and the drawings do that work.
+
+`js/dots.js` runs a drawing: marks (WebGL), dragging, resizing, stopping.
+`js/open.js` grows a stone until it becomes the essay's first screen.
+
+### Adding a post
+
+`npm test` fails until a new post has all of these:
+
+- `drawing: name` in its front matter, used by no other page, with
+  `js/name.js` (returns `marks`, `layout`, `begin`, `touch`, `step` and, for
+  what reading it changes, `finish`), listed
+  in `js/main.js`
+- its colours and mark in `css/site.css`, under a class of the same name
+- `picture:`, a sentence describing the drawing for people who cannot see it
+- `assets/icons/name.svg`, the tab icon: its ground and its light, as two discs
+- `assets/share/post-name.png`, the picture shown when the post is shared. With
+  the site running, `npm run share` makes these from the drawings.
+
+- `_includes/line.html` and `js/line.js` make the line at the top of a post: one
+  segment per section, sized by word count, filled by scroll position.
+
+MathJax loads only on pages that contain equations.
 
 Run the complete validation before publishing:
 

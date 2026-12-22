@@ -2,6 +2,8 @@
 title: Logistic Regression From Scratch
 date: 2026-02-19
 author: Hunter Colson
+drawing: descent
+picture: A yellow sun at the bottom of a red hill made of spreadsheet cells, with every step of its way down still showing.
 subtitle: Train a model in Excel, then follow the calculations that make it learn.
 description: A hands-on guide to logistic regression using an Excel workbook, from the first weight update to probabilities, gradients, and the limits of training accuracy.
 tags:

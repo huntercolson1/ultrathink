@@ -1,81 +1,28 @@
 ---
 layout: default
 ---
-
-{% assign word_count = content | number_of_words %}
-{% assign reading_minutes = word_count | plus: 199 | divided_by: 200 %}
-{% if reading_minutes < 1 %} {% assign reading_minutes=1 %} {% endif %}
-{% assign is_tutorial_post = false %}
-{% if page.collection == "tutorials" or page.url contains "/tutorials/" %}
-  {% assign is_tutorial_post = true %}
-{% endif %}
-{% assign post_index_url = "/blog/" %}
-{% assign post_index_label = "Back to blog" %}
-{% if is_tutorial_post %}
-  {% assign post_index_url = "/tutorials/" %}
-  {% assign post_index_label = "Back to tutorials" %}
-{% endif %}
-
-<section class="section post-hero">
-  <div class="container stack post-hero__container">
-    <header class="stack post-hero__header">
-      <div class="cluster post-hero__meta-row">
-        <span>DATE: {{ page.date | date: "%Y-%m-%d" }}</span>
-        <span>{{ reading_minutes }} min read</span>
-      </div>
-
-      <h1 class="u-text-display post-hero__title">{{ page.title }}</h1>
-
-      {% if page.subtitle %}
-        <p class="u-text-mono post-hero__subtitle">&gt; {{ page.subtitle }}</p>
-      {% endif %}
-    </header>
-  </div>
-</section>
-
-<article class="section" data-section-tone="base">
-  <div class="container post-shell">
-    <div class="post-grid">
-      <div class="post-main post-content u-text-mono">
-        {{ content }}
-      </div>
+{% assign slug = page.url | replace: '/', ' ' | strip | replace: ' ', '-' %}
+<article class="post {{ page.drawing }}">
+  <header class="poster">
+    <div class="drawing" data-drawing="{{ page.drawing }}">
+      <canvas aria-hidden="true"></canvas>
+      {% if page.drawing == "descent" %}<i class="disc" data-disc></i>{% endif %}
     </div>
-
-    <div class="post-footer cluster">
-      <span class="u-text-muted">Filed under:
-        {% if page.tags %}
-          {% for tag in page.tags %}
-            {% assign tag_clean = tag | downcase | strip %}
-            <a href="{{ post_index_url | relative_url }}?tag={{ tag_clean | uri_escape }}" class="u-text-contrast">#{{ tag_clean }}</a>{% unless forloop.last %}, {% endunless %}
-          {% endfor %}
-        {% else %}
-          <span>Notes</span>
-        {% endif %}
-      </span>
-      <a class="c-btn c-btn--ghost" href="{{ post_index_url | relative_url }}">← {{ post_index_label }}</a>
+    <div class="words" data-quiet>
+      <p class="name"><a href="{{ '/' | relative_url }}">Hunter Colson</a></p>
+      <h1 class="title" style="view-transition-name:title-{{ slug }}">{{ page.title }}</h1>
+      <p>{{ page.subtitle | default: page.description }}</p>
+      <p><time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%B %Y" }}</time></p>
     </div>
+  </header>
+  {% include line.html post=page body=content %}
+  <div class="prose" data-prose>
+    {{ content }}
   </div>
+  <div class="mark" role="img" aria-label="Signed HC"></div>
 </article>
 
-<button class="post-toc-toggle" type="button" aria-label="Open contents" aria-expanded="false" aria-controls="post-toc-drawer" data-toc-toggle hidden>
-  <span class="post-toc-toggle__lines" aria-hidden="true">
-    <span></span>
-    <span></span>
-    <span></span>
-  </span>
-</button>
-
-<div class="post-toc-drawer" id="post-toc-drawer" data-toc-drawer hidden inert role="dialog" aria-modal="true" aria-label="Table of contents">
-  <div class="post-toc-drawer__overlay" data-toc-overlay></div>
-  <aside class="post-toc-drawer__panel" tabindex="-1" data-toc-panel>
-    <header class="post-toc-drawer__header">
-      <button class="post-toc-drawer__close" type="button" aria-label="Close contents" data-toc-close>
-        <span aria-hidden="true">×</span>
-      </button>
-    </header>
-
-    <nav class="post-toc-drawer__nav" aria-label="Sections">
-      <ol class="post-toc__list" data-post-toc-list></ol>
-    </nav>
-  </aside>
-</div>
+{% assign others = site.posts | concat: site.tutorials | sort: "date" | reverse %}
+<section class="more" aria-label="More writing">
+  {% for post in others %}{% unless post.url == page.url %}<div class="entry {{ post.drawing }}">{% include title.html post=post %}</div>{% endunless %}{% endfor %}
+</section>

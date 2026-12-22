@@ -2,6 +2,8 @@
 title: Why AI Hallucinations Happen
 date: 2026-05-01
 author: Hunter Colson
+drawing: water
+picture: The upside-down reflection of a research paper in blue water, with no paper above it.
 published: true
 subtitle: How language models generate incorrect answers, and how to check their work.
 description: An explanation of language-model training, factual errors, uncertainty, and the use of sources to check generated answers.
