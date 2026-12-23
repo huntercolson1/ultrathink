@@ -78,7 +78,7 @@ the drawings.
 
 | Page | What it is | Mark | Where the colours come from |
 | --- | --- | --- | --- |
-| Home (`river.js`) | Water passing stones. Each stone is an essay and bleeds its colour and mark into the river. Touch hurries it; it never stops, unless the reader has asked for less motion. | dots | Paper, ink, and whatever the essays bring |
+| Home (`river.js`) | Water passing stones. Each stone is an essay and bleeds its colour and mark into the river. On arrival it is a raked garden, until the first eddies cross it. Touch hurries it; it never stops, unless the reader has asked for less motion. | dots | Paper, ink, and whatever the essays bring |
 | Hallucinations (`water.js`) | The reflection, upside down, of a paper that is not there. Splash it and a different paper appears; splash it again and it is the moon. | strokes | `#0000ee`, the web's blue for a link nobody has opened |
 | Logistic regression (`descent.js`) | A sun walking downhill by gradient descent, every step still showing. The hill is the workbook's own error curve, from its 150 samples. | cells | The workbook's yellow (current values) and red (next values), at full strength |
 | 404 (`compass.js`) | Compass needles that would all point at the link home, and a magnet that misleads the ones near it. Drag it away and they recover. | needles | Safety orange, worn so that lost people can be found |
@@ -89,8 +89,9 @@ the drawings.
   what can be skipped.
 - Space: `--step` is one line, 26px. Vertical gaps are a half, 1, 2, 3 or 4 steps.
 - Columns: a margin (`--edge`, 32px, or 24px on small screens), the words
-  (`--words`, 396px) and the reading column (`--measure`, 584px). A drawing's
-  subject lines up with the reading column.
+  (`--words`, 396px) and the reading column (`--measure`, 584px), which moves to
+  the middle of a window with room for it. A drawing's subject lines up with the
+  reading column.
 - Paper and ink: unbleached paper (`#faf6ec`) and a soft, warm black (`#1f1a15`).
   In the dark, black and the colour of lamplight (`#f6eddc`). They are where the
   site's warmth comes from, so the drawings can stay at full strength.

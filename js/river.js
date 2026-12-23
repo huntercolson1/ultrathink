@@ -3,9 +3,9 @@
 // them. Every stone also bleeds its own colour into the water, in the marks its
 // essay is drawn with: strokes, cells or dots. A touch hurries the water. Left
 // alone it slows to a drift but never stops, as a river does not.
-// On arrival the river first rushes in from the left and fills the page.
+// On arrival it is a raked garden, and the first eddies cross it from the left.
 
-import { STRIDE } from './dots.js?v=4';
+import { STRIDE } from './dots.js?v=5';
 import { isMoving } from './weight.js';
 
 // Upload the previous position and heading beside each mark. Between physical
@@ -24,7 +24,10 @@ const CORE = 0.38;
 const DRIFT = 8;
 // The water's speed is worked out at points at most this far apart, and read
 // off between them.
-const MESH = 16;
+const MESH = 24;
+// Around stones at least this big the eddies are wide enough for the river's
+// past to be worked out in strides of two steps.
+const BROAD = 90;
 
 // x, y as shares of the free space, r as a share of its smaller side.
 const WIDE = [[0.27, 0.36, 0.125], [0.42, 0.79, 0.07], [0.62, 0.14, 0.04], [0.1, 0.72, 0.035], [0.72, 0.62, 0.035], [0.08, 0.12, 0.03]];
@@ -75,37 +78,37 @@ const shore = ({ narrow, right, bottom, width }, x, y) => {
   return ease(right, edge, x - 30 + 30 * Math.sin(y * 0.006 + 1));
 };
 
-// Before the first eddy, each new dot follows the same path as its
-// predecessor. Trace just that stretch once, one segment per dot. Sliding
-// along those segments starts the flow without waiting for the downstream
-// history, even if the worker hasn't loaded yet.
+// Working out the eddies takes a moment. Until then the page is a raked garden:
+// the same dots in calm lines that part around each stone and close behind it.
+// Upstream of the stones the river looks just like this anyway. Each line is
+// traced once, one segment per dot, and sliding along the segments moves it.
 export const makeInlet = (page, discs) => {
   const { narrow, width, height, right, bottom, color } = page;
   const start = narrow ? 0 : right;
-  const length = Math.min(1024, (width - start) * (narrow ? 0.3 : 0.35));
-  const end = start + length;
+  const feather = (width - start) * 0.32;
   const mesh = new Float64Array(discs.length * 4);
   const flow = [0, 0];
-  const steps = Math.ceil((end + 20) / STEP) + 24;
+  // A line that brushes a stone is slowed, and needs more dots to cross.
+  const steps = Math.ceil(((width + 20) / STEP) * 1.2) + 24;
   const lines = Math.ceil((height * 1.3 + 120) / LINE);
   const segments = new Float32Array(lines * steps * 4);
-  let n = 0;
   const marks = new Float32Array(lines * steps * RIVER_STRIDE);
-  let steadyCount = 0;
+  let n = 0;
+  let drawn = 0;
   const trace = () => {
     n = 0;
-    steadyCount = 0;
-    discs.forEach(({ x, y, r }, i) => {
-      const radius = r + GAP;
-      mesh.set([x, y, radius * radius, 1 / (radius * 2.5) ** 2], 4 * i);
-    });
+    drawn = 0;
+    discs.forEach(({ x, y, r }, i) => mesh.set([x, y, (r + GAP) ** 2, 0], 4 * i));
     for (let line = 0; line < lines; line += 1) {
       let x = -20;
       let y = (line + 0.5) * LINE - height * 0.15 - 60;
       if (narrow && y < bottom - 80) continue;
-      for (let step = 0; step < steps && x < end; step += 1) {
+      for (let step = 0; step < steps && x < width + 8; step += 1) {
+        // Aim by the speed half a step on, or each line would leave a stone
+        // wider than it came and never close.
         current(flow, mesh, discs.length, x, y);
-        if (flow[0] < 0.05) break;
+        current(flow, mesh, discs.length, x + flow[0] * STEP * 0.5, y + flow[1] * STEP * 0.5);
+        if (flow[0] < 0.05 && Math.abs(flow[1]) < 0.05) break;
         const dx = flow[0] * STEP;
         const dy = flow[1] * STEP;
         if (x + dx > start && y >= -12 && y < height + 12) {
@@ -121,44 +124,42 @@ export const makeInlet = (page, discs) => {
   };
   trace();
   return (age, river) => {
-    // Keep the stream attached to a stone dragged during startup.
+    // Keep the lines attached to a stone dragged this early.
     if (discs.some(({ x, y }, i) => mesh[i * 4] !== x || mesh[i * 4 + 1] !== y)) trace();
-    // Keep each frame below one full dot spacing to avoid an apparently
-    // stationary grid on a 60 Hz display.
     const phase = (age * 18) % 1;
-    // As the live wave reaches each position, it replaces the incoming
-    // stream there. Use the same feather as the wave so no boundary pops.
+    // As the river reaches each position, it replaces the lines there. Use the
+    // same feather as its front so no boundary pops.
     const front = river?.front ?? start;
-    const feather = (width - start) * 0.32;
-    if (river && (river.front == null || front >= end + feather)) return null;
-    // On wide displays, once the inlet is established only change the
-    // interpolation uniform until the worker starts sending live positions.
-    if (!river && steadyCount) return { marks, count: steadyCount, reuse: true, back: phase };
-    const steady = !river && age >= 0.55;
-    const reach = end - length * (narrow ? 0.5 : 0.32) * (1 - Math.min(1, age / 0.55)) ** 3;
+    if (river && (river.front == null || front >= width + feather)) return null;
+    // Once uploaded, the lines move by changing one number.
+    if (!river && drawn) return { marks, count: drawn, reuse: true, back: 1 - phase };
     let d = 0;
     for (let k = 0; k < n; k += 4) {
-      const x = segments[k] + (steady ? 0 : phase * segments[k + 2]);
-      const y = segments[k + 1] + (steady ? 0 : phase * segments[k + 3]);
-      if (x <= start || x >= reach || x <= front - feather) continue;
-      const fade = ease(reach, reach - length * 0.4, x);
-      const overtaken = ease(front, front - feather, x);
-      const size = 2.3 * shore(page, x, y) * fade * Math.sqrt(1 - overtaken * overtaken);
+      const x = segments[k];
+      const y = segments[k + 1];
+      const nx = x + segments[k + 2];
+      const ny = y + segments[k + 3];
+      if (river && x <= front - feather) continue;
+      const overtaken = river ? ease(front, front - feather, x) : 0;
+      const size = 2.3 * shore(page, x, y) * Math.sqrt(1 - overtaken * overtaken);
       if (size <= 0) continue;
-      marks[d] = x;
-      marks[d + 1] = y;
+      marks[d] = river ? x + (nx - x) * phase : nx;
+      marks[d + 1] = river ? y + (ny - y) * phase : ny;
       marks[d + 2] = size;
       marks[d + 3] = size;
       marks[d + 5] = 1;
       marks[d + 6] = color.dot[0];
       marks[d + 7] = color.dot[1];
       marks[d + 8] = color.dot[2];
-      marks[d + STRIDE] = steady ? x + segments[k + 2] : x;
-      marks[d + STRIDE + 1] = steady ? y + segments[k + 3] : y;
+      marks[d + STRIDE] = river ? marks[d] : x;
+      marks[d + STRIDE + 1] = river ? marks[d + 1] : y;
       d += RIVER_STRIDE;
     }
-    if (steady) steadyCount = d / RIVER_STRIDE;
-    if (!river) return { marks, count: d / RIVER_STRIDE, back: steady ? phase : 0 };
+    if (!river) {
+      drawn = d / RIVER_STRIDE;
+      return { marks, count: drawn, back: 1 - phase };
+    }
+    drawn = 0;
     const used = river.count * RIVER_STRIDE;
     // The visible prefix occupies only part of the worker buffer during
     // the entrance. Append there, never overwrite any simulated marks.
@@ -176,6 +177,7 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
   let plain = 0;
   let next = 0;
   let first = 0;
+  let broad = false;
   let bleed = 0;
   let lines = 0;
   let spot = new Float32Array();
@@ -230,36 +232,16 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
   // The whole river's speed, once a tick. Two numbers for every point.
   const mesh = { x: -36, y: 0, gap: MESH, across: 0, down: 0, flow: new Float32Array() };
   const chart = () => {
-    for (let row = 0, at = 0; row < mesh.down; row += 1) {
-      for (let column = 0; column < mesh.across; column += 1, at += 2) {
+    // While the river fills, there is nothing to carry beyond its first dots.
+    const reach = filling > 0 ? Math.min(mesh.across, Math.ceil((clock * STEP * 2 + 200) / mesh.gap)) : mesh.across;
+    for (let row = 0; row < mesh.down; row += 1) {
+      for (let column = 0, at = row * mesh.across * 2; column < reach; column += 1, at += 2) {
         flowAt(mesh.x + column * mesh.gap, mesh.y + row * mesh.gap, -1);
         mesh.flow[at] = flow[0];
         mesh.flow[at + 1] = flow[1];
       }
     }
   };
-  const readFlow = (x, y) => {
-    const over = (x - mesh.x) / mesh.gap;
-    const up = (y - mesh.y) / mesh.gap;
-    const column = Math.floor(over);
-    const row = Math.floor(up);
-    if (column < 0 || row < 0 || column >= mesh.across - 1 || row >= mesh.down - 1) {
-      flowAt(x, y, -1);
-      return;
-    }
-    const a = over - column;
-    const b = up - row;
-    const at = (row * mesh.across + column) * 2;
-    const below = at + mesh.across * 2;
-    const { flow: f } = mesh;
-    const nw = (1 - a) * (1 - b);
-    const ne = a * (1 - b);
-    const sw = (1 - a) * b;
-    const se = a * b;
-    flow[0] = f[at] * nw + f[at + 2] * ne + f[below] * sw + f[below + 2] * se;
-    flow[1] = f[at + 1] * nw + f[at + 3] * ne + f[below + 1] * sw + f[below + 3] * se;
-  };
-
   const shed = () => stones.forEach((stone) => {
     // Eddies leave each side in turn, one for every width and a half of travel.
     stone.wait -= STEP;
@@ -302,6 +284,11 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
     const left = page.narrow ? -Infinity : page.right - 60;
     const top = page.narrow ? page.bottom - 60 : -60;
     const foot = page.height + 60;
+    const hurried = broad && filling > 0;
+    // Nobody sees which way a mark faced in the past.
+    const facing = filling <= 2;
+    const { flow: f, across, down, gap, x: meshX, y: meshY } = mesh;
+    let turn = first;
     // Both pools fill in order. Skip their unused tails during startup.
     for (let i = first, k = i * 2; i < count; i += 1, k += 2) {
       if (spot[k] < -900) {
@@ -310,13 +297,23 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
         k = i * 2;
         continue;
       }
+      // The past is worked out half the rows at a time. Its last tick moves the
+      // dots in sight a single step, which leaves them all level.
+      if (i === turn && i < plain) {
+        turn += lines;
+        if (hurried && (i / lines + clock) % 2 === 0) {
+          i = turn - 1;
+          k = i * 2;
+          continue;
+        }
+      }
       const x0 = spot[k];
       const y0 = spot[k + 1];
       if (x0 > end) continue;
       // Out of sight, dots move every other tick and twice as far. Which ticks
       // depends on when a dot was born, so all are level when they come into view.
-      const hidden = i < plain && (x0 < left || y0 < top || y0 > foot);
-      if (hidden && (Math.floor(i / lines) + clock) % 2 === 0) continue;
+      const hidden = i < plain && ((hurried && filling > 1) || x0 < left || y0 < top || y0 > foot);
+      if (hidden && !hurried && (Math.floor(i / lines) + clock) % 2 === 0) continue;
       const stride = hidden ? STEP * 2 : STEP;
       // Against a stone the water turns too sharply to be read off.
       let near = -1;
@@ -325,16 +322,35 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
         const dy = y0 - solid[s * 4 + 1];
         if (dx * dx + dy * dy < solid[s * 4 + 2] * 1.69) near = s;
       }
-      if (near >= 0) flowAt(x0, y0, -1);
-      else readFlow(x0, y0);
+      const over = (x0 - meshX) / gap;
+      const up = (y0 - meshY) / gap;
+      const column = Math.floor(over);
+      const row = Math.floor(up);
+      let fu;
+      let fv;
+      if (near >= 0 || column < 0 || row < 0 || column >= across - 1 || row >= down - 1) {
+        flowAt(x0, y0, -1);
+        [fu, fv] = flow;
+      } else {
+        const a = over - column;
+        const b = up - row;
+        const at = (row * across + column) * 2;
+        const below = at + across * 2;
+        const nw = (1 - a) * (1 - b);
+        const ne = a * (1 - b);
+        const sw = (1 - a) * b;
+        const se = a * b;
+        fu = f[at] * nw + f[at + 2] * ne + f[below] * sw + f[below + 2] * se;
+        fv = f[at + 1] * nw + f[at + 3] * ne + f[below + 1] * sw + f[below + 3] * se;
+      }
       // Leaning on the previous speed keeps dots circling an eddy; without it
       // every turn throws them slightly outward and the eddies empty.
-      const u = was[k] === 0 ? flow[0] : was[k];
-      const v = was[k] === 0 ? flow[1] : was[k + 1];
-      was[k] = flow[0];
-      was[k + 1] = flow[1];
-      let x = x0 + (1.5 * flow[0] - 0.5 * u) * stride;
-      let y = y0 + (1.5 * flow[1] - 0.5 * v) * stride;
+      const u = was[k] === 0 ? fu : was[k];
+      const v = was[k] === 0 ? fv : was[k + 1];
+      was[k] = fu;
+      was[k + 1] = fv;
+      let x = x0 + (1.5 * fu - 0.5 * u) * stride;
+      let y = y0 + (1.5 * fv - 0.5 * v) * stride;
       for (let s = 0; near >= 0 && s < stones.length; s += 1) {
         const dx = x - solid[s * 4];
         const dy = y - solid[s * 4 + 1];
@@ -355,19 +371,24 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
           }
         }
       }
-      if (owner[i] >= 0) {
+      if (facing && owner[i] >= 0) {
         // The short way round from the last heading.
-        const turn = Math.atan2(y - y0, x - x0);
-        heading[i] = turn - Math.round((turn - headed[i]) / (Math.PI * 2)) * Math.PI * 2;
+        const way = Math.atan2(y - y0, x - x0);
+        heading[i] = way - Math.round((way - headed[i]) / (Math.PI * 2)) * Math.PI * 2;
       }
       spot[k] = x;
       spot[k + 1] = y;
       if (owner[i] >= 0) dye[i] *= 0.9988;
     }
     // One new dot on every line; the oldest dots are the ones replaced.
+    // Of those that would have left again before the page is seen, only the ones
+    // the stones can hold back are worth following.
+    const early = hurried && filling * STEP > page.width * 1.08;
     for (let line = 0; line < lines; line += 1) {
-      spot[next * 2] = -20;
-      spot[next * 2 + 1] = (line + 0.5) * LINE - page.height * 0.15 - 60;
+      const y = (line + 0.5) * LINE - page.height * 0.15 - 60;
+      const passes = early && stones.every(({ disc, r }) => Math.abs(disc.y - y) > r * 2);
+      spot[next * 2] = passes ? end + 1 : -20;
+      spot[next * 2 + 1] = y;
       previous[next * 2] = spot[next * 2];
       previous[next * 2 + 1] = spot[next * 2 + 1];
       was[next * 2] = 0;
@@ -462,6 +483,7 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
     const { width, height } = page;
     placeStones(discs, page);
     stones = discs.map((disc, i) => ({ disc, r: disc.r + GAP, wait: i * 60, side: i % 2 ? 1 : -1, pour: 0 }));
+    broad = stones.every(({ r }) => r > BROAD);
     lines = Math.ceil((height * 1.3 + 120) / LINE);
     // Even, so that a line of dots keeps its turn when it is used again.
     const steps = Math.ceil((width * 0.7) / STEP) * 2;
@@ -539,7 +561,11 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
     // moving at the regular speed. Reloads blend directly into the drift
     // without replaying the first visit's rush.
     let changed = Boolean(finger) || seconds === 0 || arrival < 1;
-    if (arrival < 1) arrival = Math.min(arrival + seconds / (rush ? 0.55 : 0.24), 1);
+    if (arrival < 1) {
+      // A wide page takes longer to cross.
+      const wide = Math.min(Math.max(Math.sqrt(page.width / 1440), 1), 1.7);
+      arrival = Math.min(arrival + seconds / ((rush ? 0.6 : 0.4) * wide), 1);
+    }
     if (finger) {
       const { x, y, dx, dy } = finger;
       const push = Math.min(Math.hypot(dx, dy), 30) / 30;

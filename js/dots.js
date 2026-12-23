@@ -250,11 +250,11 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
     const words = quiet.getBoundingClientRect();
     const link = quiet.querySelector('[data-goal]')?.getBoundingClientRect() ?? words;
     const page = measure(host);
-    const { narrow } = page;
     ({ width, height } = page);
     scene.layout({
       ...page,
-      edge: (narrow ? words.left + parseFloat(read(quiet, 'padding-left')) : words.right) - box.left,
+      // The left edge of the essay below, which its drawing lines up with.
+      edge: (document.querySelector('[data-prose]')?.getBoundingClientRect().left ?? words.right) - box.left,
       goal: { x: link.left + link.width / 2 - box.left, y: link.top + link.height / 2 - box.top },
       color: {
         ground: readColor(host, '--ground'),

@@ -2,7 +2,7 @@
 // point at the link home, but there is a magnet on the table, and the nearer a
 // needle is the more it believes the magnet. Drag it away and they recover.
 
-import { STRIDE } from './dots.js?v=4';
+import { STRIDE } from './dots.js?v=5';
 
 const BRUSH = 110;
 

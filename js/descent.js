@@ -8,7 +8,7 @@
 // It is drawn in cells because the lesson happens in a spreadsheet: yellow for
 // the current values, red for the steps, as in the workbook.
 
-import { STRIDE } from './dots.js?v=4';
+import { STRIDE } from './dots.js?v=5';
 
 // The workbook's own error, from its 150 samples: the average loss, and its slope,
 // as the bias moves one unit at a time either side of its best value while both

@@ -17,7 +17,7 @@ export const background = (makeScene, place, stride, makeInlet) => ({ discs, sti
   let worker;
   let local;
   try {
-    worker = new window.Worker(new window.URL('./flow-worker.js?v=5', import.meta.url), {
+    worker = new window.Worker(new window.URL('./flow-worker.js?v=6', import.meta.url), {
       type: 'module', name: host.dataset.drawing
     });
   } catch {
