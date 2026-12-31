@@ -4,7 +4,7 @@ date: 2026-05-01
 author: Hunter Colson
 drawing: water
 picture: The upside-down reflection of a research paper in blue water, with no paper above it.
-note: If you go back to the top of the post, you can make out the first page of a journal article reflected in the water. I got the idea for the cover from the references ChatGPT sometimes gives to papers that don’t exist.
+note: I wanted the cover to look like a hallucination, so it shows the reflection of a research paper in water even though there’s no paper above it.
 published: true
 subtitle: How language models generate incorrect answers, and how to check their work.
 description: An explanation of language-model training, factual errors, uncertainty, and the use of sources to check generated answers.
