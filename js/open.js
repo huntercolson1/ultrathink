@@ -11,6 +11,16 @@ export const openThroughStones = () => {
   const entryOf = (path) => [...document.querySelectorAll('.entry')].find(({ dataset }) => dataset.post === path);
   const stoneOf = (path) => [...document.querySelectorAll('.stone')].find(({ dataset }) => dataset.opens === path);
   const groundOf = (element) => window.getComputedStyle(element).getPropertyValue('--ground').trim();
+  let restore;
+
+  // Escape can come either while the colour grows or while the page loads.
+  window.addEventListener('keydown', ({ key }) => {
+    if (key !== 'Escape' || !restore) return;
+    if (root.dataset.opening === 'done') window.stop();
+    restore?.();
+  });
+  window.addEventListener('popstate', () => restore?.());
+  window.addEventListener('pageshow', ({ persisted }) => { if (persisted) restore?.(); });
 
   // Where the colour starts from.
   const circle = (stone, entry) => {
@@ -49,15 +59,33 @@ export const openThroughStones = () => {
     const corner = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
     root.dataset.opening = '';
     entry.classList.add('is-opening');
-    curtain
-      .animate(
-        { clipPath: [r, corner + 2].map((size) => `circle(${size}px at ${x}px ${y}px)`) },
-        { duration: 500, easing: 'cubic-bezier(.5, 0, .3, 1)', fill: 'both' }
-      )
-      .finished.then(() => {
-        root.dataset.opening = 'done';
-        window.location.href = link.href;
-      });
+    const opening = curtain.animate(
+      { clipPath: [r, corner + 2].map((size) => `circle(${size}px at ${x}px ${y}px)`) },
+      { duration: 500, easing: 'cubic-bezier(.5, 0, .3, 1)', fill: 'both' }
+    );
+    let timer;
+    const reset = () => {
+      if (restore !== reset) return;
+      restore = null;
+      window.clearTimeout(timer);
+      opening.onfinish = null;
+      opening.cancel();
+      next.remove();
+      curtain.remove();
+      entry.classList.remove('is-opening');
+      delete root.dataset.opening;
+    };
+    restore = reset;
+    opening.onfinish = () => {
+      root.dataset.opening = 'done';
+      // Stop can leave the old page in place. Some browsers give no signal,
+      // so uncover it after a short wait even if the request is still going.
+      window.navigation?.addEventListener('navigate', ({ signal }) => {
+        signal.addEventListener('abort', reset, { once: true });
+      }, { once: true });
+      timer = window.setTimeout(reset, 2000);
+      window.location.href = link.href;
+    };
   });
 
   // A stone has no label of its own, so pointing at it marks its title.
@@ -68,13 +96,5 @@ export const openThroughStones = () => {
     // And pointing at a title stirs its stone.
     const title = entry.querySelector('a');
     ['pointerenter', 'focus'].forEach((name) => title.addEventListener(name, () => stone.dispatchEvent(new window.CustomEvent('stir'))));
-  });
-
-  // The back button can bring back this page with the essay still open.
-  window.addEventListener('pageshow', (event) => {
-    if (!event.persisted) return;
-    delete root.dataset.opening;
-    document.querySelectorAll('.curtain').forEach((curtain) => curtain.remove());
-    document.querySelectorAll('.is-opening').forEach((entry) => entry.classList.remove('is-opening'));
   });
 };

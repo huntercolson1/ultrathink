@@ -1,0 +1,117 @@
+/* Room for the cover under its words, however long they run. */
+@media screen and (width <= 760px), screen and (width <= 1100px) and (orientation: portrait) {
+  .learn > .poster .words,
+  .learn.poster .words {
+    padding-bottom: min(80vw, 560px);
+  }
+}
+
+/* The line under the note at the end of the essay takes the cover apart. The
+   longest thing it can say holds its place, before it arrives and while it
+   changes, so that nothing moves however large the text is. */
+.learn.again .words:not(:has(.peel))::after,
+.peel::before {
+  display: block;
+  visibility: hidden;
+  content: "After 2,600 training steps";
+}
+
+.learn.again .words:not(:has(.peel))::after {
+  margin-top: var(--step);
+  padding-bottom: 44px;
+}
+
+.peel {
+  position: relative;
+  margin-top: var(--step);
+}
+
+.peel span {
+  position: absolute;
+  inset: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.peel input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(currentcolor, currentcolor) 0 50% / 100% 1px no-repeat;
+  color: inherit;
+  pointer-events: auto;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.peel input:active {
+  cursor: grabbing;
+}
+
+.peel input::-webkit-slider-runnable-track {
+  height: 44px;
+}
+
+.peel input::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  margin-top: 11px;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.peel input::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+/* The ring goes round the handle: round the whole line it would touch the label. */
+.peel input:focus-visible {
+  outline: none;
+}
+
+.peel input:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid currentcolor;
+  outline-offset: 3px;
+}
+
+.peel input:focus-visible::-moz-range-thumb {
+  outline: 2px solid currentcolor;
+  outline-offset: 3px;
+}
+
+/* Without WebGL or JavaScript the cover is a picture of the same pile, made by
+   tools/learn-cover.mjs. It stands where the drawing would. */
+.learn > .poster .drawing::after,
+.learn.poster .drawing::after {
+  position: absolute;
+  inset: var(--edge) var(--edge) var(--edge) var(--start);
+  display: none;
+  background: url("../../assets/learn/cover-wide.png") 0 0 / contain no-repeat;
+  content: "";
+}
+
+.learn .drawing[data-plain]::after {
+  display: block;
+}
+
+@media (scripting: none) {
+  .learn > .poster .drawing::after {
+    display: block;
+  }
+}
+
+@media (width <= 760px), (width <= 1100px) and (orientation: portrait) {
+  .learn > .poster .drawing::after,
+  .learn.poster .drawing::after {
+    inset: auto var(--edge) 32px;
+    height: calc(min(80vw, 560px) - 64px);
+    background-image: url("../../assets/learn/cover-tall.png");
+  }
+}

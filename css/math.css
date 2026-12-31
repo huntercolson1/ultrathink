@@ -1,0 +1,195 @@
+/* How mathematics is set, in every essay that has any. */
+
+/* Noto Sans Math (SIL Open Font License), cut down to the signs that grow:
+   brackets, braces, bars, sums and roots, and the table that says how. */
+@font-face {
+  font-family: signs;
+  src: url("../assets/fonts/signs.woff2") format("woff2");
+  font-display: block;
+}
+
+/* Mathematics is set in the page's own type. Letters stand for numbers and
+   lean. Names, words and digits stand up. */
+math {
+  font: inherit;
+  font-family: signs, system-ui, -apple-system, "Segoe UI", roboto, sans-serif;
+}
+
+/* Safari puts a sign in its box by the text's own alignment, and leaves a bracket
+   on top of what stands before it unless that is to the right. */
+math :is(mi, mn, mtext, mo) {
+  font-family: system-ui, -apple-system, "Segoe UI", roboto, sans-serif;
+  text-align: right;
+}
+
+math :is(mo.grows, mo[stretchy="true"], mo[symmetric="true"]) {
+  font-family: signs, system-ui, sans-serif;
+}
+
+math mi {
+  font-style: italic;
+  text-transform: none;
+}
+
+math :is(mi.up, mtext) {
+  font-style: normal;
+}
+
+math mn {
+  font-variant-numeric: tabular-nums;
+}
+
+math mfrac {
+  padding-inline: 1px;
+}
+
+math mfrac > :first-child {
+  padding-bottom: 2px;
+}
+
+math mfrac > :last-child {
+  padding-top: 3px;
+}
+
+math mtd {
+  padding-block: 5px;
+}
+
+/* A matrix sits on the same lines as everything else. */
+
+/* A line of a calculation stands clear of a fraction in the line above it. */
+math mtr:not(:last-child) > mtd:has(mfrac) {
+  padding-bottom: 7px;
+}
+
+math .matrix mtd {
+  height: 1.45em;
+  padding: 0 0.45em;
+  vertical-align: middle;
+}
+
+math .matrix mtd:has(mfrac) {
+  padding-block: 5px;
+}
+
+math .matrix mtd:first-child {
+  padding-left: 0.2em;
+}
+
+math .matrix mtd:last-child {
+  padding-right: 0.2em;
+}
+
+math .tml-left {
+  text-align: left;
+}
+
+math .tml-right {
+  text-align: right;
+}
+
+/* Chrome lays each side of an equation out as a block, and only this value
+   moves a block. Safari knows it too, and moves everything inside as well. */
+@supports not (font: -apple-system-body) {
+  math .tml-right {
+    text-align: -webkit-right; /* stylelint-disable-line declaration-property-value-no-unknown -- Chrome */
+  }
+}
+
+/* An equation finishes the sentence above it, so it starts where that sentence
+   does. It is larger than the text, for the sake of its smallest letters, or as
+   large as the column has room for: --wide is its width in ems. */
+.prose .math {
+  /* A line of digits is a shorter box than one with an equals sign or a bracket
+     in it. This keeps the same room above and below them all. */
+  align-content: center;
+  min-height: 1.55em;
+  overflow: auto hidden;
+
+  /* The tail of a leaning letter reaches a little left of the column, and would
+     be cut off there. */
+  margin-left: -2px;
+  padding: 2px 0 2px 2px;
+  font-size: clamp(11.8px, (var(--page, 100vw) - 2 * var(--edge)) / (var(--wide) * 1.05), 22px);
+}
+
+.prose .math math {
+  width: fit-content;
+}
+
+.prose .math math.part {
+  margin-block: 4px;
+}
+
+/* A long one has a second form for a phone, one step to a line. */
+.prose .math .stack {
+  display: none;
+}
+
+.prose .math .stack math {
+  display: block; /* Safari knows only this one, and would run the lines together */
+  display: block math; /* stylelint-disable-line declaration-property-value-no-unknown, declaration-block-no-duplicate-properties -- how a formula stands on its own line */
+  margin-block: 9px;
+}
+
+.prose .math .stack math.on {
+  margin-inline-start: 1em;
+}
+
+/* A fraction stands further from the next line than from its own other half, or
+   the two lines read as one tall fraction. */
+.prose .math .stack math:has(mfrac) + math,
+.prose .math .stack math + math:has(mfrac) {
+  margin-top: 14px;
+}
+
+@media (width <= 600px) {
+  .prose .math math.part:has(mfrac) {
+    margin-block: 8px;
+  }
+}
+
+/* Another equation, and not the next step of the one above. */
+.prose .math .stack math.first:not(:first-child) {
+  margin-top: 26px;
+}
+
+@media (width <= 380px) {
+  .prose .math.has-stack {
+    --wide: var(--stack) !important;
+  }
+
+  .prose .math.has-stack > .lined {
+    display: none;
+  }
+
+  .prose .math.has-stack > .stack {
+    display: block;
+  }
+}
+
+@media (width <= 540px) {
+  .prose .math.is-long {
+    --wide: var(--stack) !important;
+  }
+
+  .prose .math.is-long > .lined {
+    display: none;
+  }
+
+  .prose .math.is-long > .stack {
+    display: block;
+  }
+}
+
+/* Firefox leaves a little more space around the operators. */
+@supports (-moz-appearance: none) {
+  .prose .math.has-stack {
+    font-size: clamp(11.8px, (var(--page, 100vw) - 2 * var(--edge)) / (var(--wide) * 1.10), 22px);
+  }
+}
+
+.prose .v,
+.prose .kept {
+  white-space: nowrap;
+}

@@ -19,19 +19,29 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="{{ page.picture | default: 'Black dots flowing like water around a blue stone and a pink stone, curling into eddies behind them.' | escape }}">
+<meta property="og:image:alt" content="{{ page.picture | default: 'Black dots flowing like water around a green stone, a pink stone and a blue stone, curling into eddies behind them.' | escape }}">
 <meta name="twitter:card" content="summary_large_image">
 
 <link rel="canonical" href="{{ site.url }}{{ site.baseurl }}{{ page.url }}">
 <link rel="sitemap" type="application/xml" href="{{ '/sitemap.xml' | relative_url }}">
 <link rel="alternate" type="application/rss+xml" title="{{ site.title }}" href="{{ '/feed.xml' | relative_url }}">
-<link rel="icon" sizes="32x32" href="{{ '/favicon.ico' | relative_url }}">
-<link rel="icon" type="image/svg+xml" href="{{ page.drawing | default: 'home' | prepend: '/assets/icons/' | append: '.svg' | relative_url }}">
-<link rel="apple-touch-icon" href="{{ '/assets/icons/touch.png' | relative_url }}">
+<link rel="icon" sizes="32x32" href="{{ '/favicon.ico' | relative_url }}?v={{ asset_version }}">
+<link rel="icon" type="image/svg+xml" href="{{ page.drawing | default: 'home' | prepend: '/assets/icons/' | append: '.svg' | relative_url }}?v={{ asset_version }}">
+<link rel="apple-touch-icon" href="{{ '/assets/icons/touch.png' | relative_url }}?v={{ asset_version }}">
 
 {% comment %} Here and not in the stylesheet: the browser must know before its first frame. {% endcomment %}
 <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto } }</style>
 <link rel="stylesheet" href="{{ '/css/site.css' | relative_url }}?v={{ asset_version }}">
+{% if content contains '<math' %}
+<link rel="stylesheet" href="{{ '/css/math.css' | relative_url }}?v={{ asset_version }}">
+{% endif %}
+{% if page.part1_visuals %}
+<link rel="stylesheet" href="{{ '/css/learn.css' | relative_url }}?v={{ asset_version }}">
+<link rel="stylesheet" href="{{ '/css/learn/header.css' | relative_url }}?v={{ asset_version }}">
+<link rel="stylesheet" href="{{ '/css/learn/reading.css' | relative_url }}?v={{ asset_version }}">
+<link rel="stylesheet" href="{{ '/css/learn/design.css' | relative_url }}?v={{ asset_version }}">
+<link rel="stylesheet" href="{{ '/css/learn/part1-visuals.css' | relative_url }}?v={{ asset_version }}">
+{% endif %}
 {% assign drawing = page.drawing | default: 'river' %}
 <link rel="modulepreload" href="{{ '/js/dots.js' | relative_url }}?v=5">
 <link rel="modulepreload" href="{{ '/js/weight.js' | relative_url }}">
@@ -48,7 +58,7 @@
 <link rel="modulepreload" href="{{ '/js/line.js' | relative_url }}">
 {% endif %}
 {% if page.layout == 'post' or drawing == 'river' %}
-<link rel="modulepreload" href="{{ '/js/open.js' | relative_url }}?v=2">
+<link rel="modulepreload" href="{{ '/js/open.js' | relative_url }}?v=3">
 <link rel="modulepreload" href="{{ '/js/close.js' | relative_url }}">
 {% endif %}
 <script type="module" src="{{ '/js/main.js' | relative_url }}?v={{ asset_version }}"></script>
@@ -60,8 +70,8 @@
   }
 </script>
 {% endif %}
-{% comment %} Pointing at a link fetches its page. {% endcomment %}
-<script type="speculationrules">{ "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }</script>
+{% comment %} Prefetch other pages, skipping links within the essay. {% endcomment %}
+<script type="speculationrules">{ "prefetch": [{ "where": { "and": [{ "href_matches": "/*" }, { "not": { "selector_matches": "a[href*='#']" } }] }, "eagerness": "moderate" }] }</script>
 
 {% if content contains '\(' or content contains '\[' %}
 <script>

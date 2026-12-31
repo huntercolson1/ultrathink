@@ -1,0 +1,352 @@
+---
+layout: post
+title: How Language Models Turn Words Into Probabilities
+subtitle: How raw text becomes vectors, and how one final vector becomes a probability for every token in the vocabulary.
+description: Part 1 of How Do Language Models Learn? Tokens, embeddings, dot products, and softmax from scratch.
+date: 2026-12-30
+author: Hunter Colson
+slug: from-words-to-probabilities
+drawing: learn
+figures: true
+part1_visuals: true
+series: language-models
+part: 1
+picture: The words “I can spend hours going down rabbit holes” appear in cream on bright green. Earlier attempts at drawing the words form dark bands beneath the letters.
+note: The lettering on this cover comes from a small neural network that learned to draw eight words from the opening paragraph. Given the coordinates of a point on the page, it had to predict whether there should be ink there. The shadow beneath the words is made up of drawings saved at different stages of training, layered so you can see the letters gradually take shape from the bottom up.
+---
+
+<p id="edit-0">One of my favorite uses for AI is learning about things I have absolutely no background in. I can spend hours going down rabbit holes, asking questions that would have taken me much longer to find answers to on my own.</p>
+
+<p id="edit-1">Over the last few years, I’ve spent a fair amount of that time trying to understand how these models work. If you’ve ever looked into this yourself, you’ve probably come across some variation of the explanation that language models are simply predicting the next word. While that’s true, it doesn’t explain very much. How do you go from training a neural network to predict the next word to something that can write working software, use external tools, and perform at the level of a gold medalist at the International Mathematical Olympiad?</p>
+
+<p id="edit-2">Even technical explanations tend to gloss over the parts I find most interesting. You’ll often hear that a model with hundreds of billions of parameters was trained on trillions of tokens. What exactly is a parameter? Where do all of these numbers come from, and how do we determine what their values should be? For that matter, how do we figure out whether changing one of several hundred billion numbers made the model any better at predicting the next word?</p>
+
+<p id="edit-3">I still find it remarkable that we can start with random numbers, make small adjustments to them based on how well they predict what comes next in a piece of text, and end up with something capable of teaching me how to make those very same adjustments.</p>
+
+<p id="edit-4">Suppose you wanted to build a language model from scratch and had an enormous collection of books, articles, websites, and code pulled from the internet. What would you actually do with all of it? Over the course of this series, we’ll work through that question piece by piece. For this first post, I want to start with what happens at either end of the model. How do we turn text into numbers a neural network can work with, and how do we turn the numbers it gives us back into probabilities for what it might write next?</p>
+
+<h2 id="how-do-we-represent-language-with-numbers">How do we represent language with numbers?</h2>
+
+<p id="edit-6">Because a neural network only does arithmetic, the first step is turning all of that text into numbers so the model can read a stretch of it and predict what comes next.</p>
+
+<p id="edit-7">The most straightforward way of doing this would be to put together a list of every word in the English language and assign each one a number. We could then convert any sentence into a sequence of numbers just by looking up each word in our list.</p>
+
+<p id="edit-8">Even if we could agree on what constitutes an English word, we’d have to account for people’s names, misspellings, abbreviations, and words that haven’t been invented yet. We’d also have to handle other languages, including programming languages.</p>
+
+<p id="edit-9">We could get around all of this by numbering each character instead. That’s much more flexible, but now the model has to make eleven separate predictions just to spell <em>information</em>, so even a short paragraph becomes hundreds of steps.</p>
+
+<p id="edit-10">Most language models use a compromise between the two. Before training the neural network, we scan a large sample of text to build a fixed vocabulary of common sequences of characters, some of which happen to be entire words, while keeping smaller pieces around for anything left over. Each entry in that vocabulary is called a <em>token</em>, and the program that splits a piece of text and looks up the corresponding numbers, or <em>token IDs</em>, is called a <em>tokenizer</em>.</p>
+
+<p id="edit-11">How a word gets split depends on the text used to build the tokenizer. One built mostly on English might give a common English word a single token while breaking its translation in another language into several pieces. Even the space before a word can change how it gets split.</p>
+
+<figure class="fig vs" id="vocab">
+<p class="lead">I trained a small tokenizer on the text of this post by starting with individual characters and repeatedly joining the most common pair.</p>
+<div class="stage">
+<div class="board"><canvas class="ink" role="img" aria-label="The text of this post, split into characters that join into tokens."></canvas></div>
+<div class="told">
+<p class="cap" aria-live="polite"></p>
+<div class="row steps fig-actions"><button type="button">Back</button><button type="button">Next</button><input type="range" min="0" step="0.01" value="0" aria-label="Place in the steps"><button type="button">Start over</button></div>
+<div class="now"><p><strong id="tokCount">14,774 tokens</strong><br><span class="quiet" id="mergeNow">Nothing joined yet</span></p>
+<div class="dials"><label for="mergeRange">Pairs joined</label><input type="range" id="mergeRange" min="0" max="1000" step="5" value="0"></div>
+<div><label class="over" for="tokInput">Your own words</label><input type="text" id="tokInput" value="I can spend hours" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+<div class="toks" id="toks"></div></div>
+</div>
+</div>
+<figcaption>The number under each token is its token ID.</figcaption>
+</figure>
+
+<p id="edit-12">One of the convenient things about training a model to predict the next token is that every piece of text already comes with its own answers. Training a neural network to identify dogs in photographs would mean going through millions of images and labeling them by hand, whereas just writing this post has supplied over a thousand training examples. For the next few examples, let’s keep things simple and treat each word as its own token, starting with the second sentence of the introduction.</p>
+
+<table id="edit-13" class="snug">
+<thead>
+<tr>
+<th>What we give the model</th>
+<th>What came next</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>I</td>
+<td>can</td>
+</tr>
+<tr>
+<td>I can</td>
+<td>spend</td>
+</tr>
+<tr>
+<td>I can spend</td>
+<td>hours</td>
+</tr>
+<tr>
+<td>I can spend hours</td>
+<td>going</td>
+</tr>
+<tr>
+<td>I can spend hours going</td>
+<td>down</td>
+</tr>
+<tr>
+<td>I can spend hours going down</td>
+<td>rabbit</td>
+</tr>
+<tr>
+<td>I can spend hours going down rabbit</td>
+<td>holes</td>
+</tr>
+</tbody>
+</table>
+
+<p id="edit-15">Some of these predictions are much easier than others. There are only so many ways to finish “going down rabbit,” whereas “I can spend” could plausibly be followed by <em>hours</em>, <em>days</em>, <em>money</em>, and plenty of other words. Rather than picking a single guess, we want the model to output a probability for every token in the vocabulary.</p>
+
+<p id="edit-16">To get there, though, the network needs more to work with than arbitrary token IDs. If <em>hours</em> happened to be token 500 and <em>days</em> were token 501, that wouldn’t tell the model anything about how the two words relate, because the vocabulary could just as easily have been numbered alphabetically and put <em>hours</em> right next to <em>house</em>.</p>
+
+<p id="edit-16b">You might think we could fix that by choosing the numbers more carefully, placing related words next to each other on a single number line. The problem is that you run out of room almost immediately. <em>Hours</em> relates to <em>days</em>, <em>money</em>, <em>work</em>, and <em>sleep</em> in completely different ways, and those words don’t all belong next to one another. A single number line only has two sides to work with, so there’s no way to place <em>hours</em> close to all of them without crowding unrelated words together or pushing some of them far away.</p>
+
+<figure class="fig vs" id="room" data-place="full">
+<p class="lead">Giving each word more than one number opens up a lot more room around <em>hours</em>.</p>
+<div class="stage">
+<div class="board"><canvas class="ink" tabindex="0" role="application" aria-label="Words packed around the word hours on a line, then in a plane, then in space. Arrow keys rotate the view once words have three numbers."></canvas></div>
+<div class="told">
+<p class="cap" aria-live="polite"></p>
+<div class="row steps fig-actions"><button type="button">Back</button><button type="button">Next</button><input type="range" min="0" step="0.01" value="0" aria-label="Place in the steps"><button type="button">Start over</button></div>
+<div class="now"><p><strong><span id="roomCount"></span></strong> words are touching <em>hours</em>. <span class="quiet" id="roomMax"></span></p>
+<div class="row"><span>Numbers for each word</span><button type="button" data-dim="1" aria-pressed="true">One</button><button type="button" data-dim="2" aria-pressed="false">Two</button><button type="button" data-dim="3" aria-pressed="false">Three</button></div>
+<div class="row fig-actions"><button type="button" id="addWord">Add a word</button><button type="button" id="removeWord">Remove a word</button></div></div>
+</div>
+</div>
+</figure>
+
+<p id="edit-17">Instead of giving each token one number, we use its token ID to look up a whole row in what you can think of as an enormous spreadsheet. Each token gets its own row, and each cell holds a number we can adjust during training. We call a list of numbers like this a <em>vector</em>, and the row we look up for a token is its <em>embedding</em>.</p>
+
+<p id="edit-18">If we have a vocabulary of 100,000 tokens and use 4,096 numbers to represent each one (a common size in real models), we already have over 400 million adjustable numbers just in that spreadsheet. Each one of those 409.6 million cells is a parameter.</p>
+
+<div id="edit-19" class="math" style="--wide:7.9"><math displaystyle="true" class="part"><mrow><mn>100,000</mn><mo>×</mo><mn>4,096</mn></mrow></math><wbr><math displaystyle="true" class="part"><mrow><mrow></mrow><mo>=</mo><mn>409,600,000</mn></mrow></math></div>
+
+<figure class="fig vs" id="table" data-place="full">
+<div class="stage">
+<div class="board"><canvas class="ink" tabindex="0" role="application" aria-label="An embedding table to scale, from one cell to all 409.6 million. Arrow keys pan around it."></canvas></div>
+<div class="told">
+<p class="cap" aria-live="polite"></p>
+<div class="row steps fig-actions"><button type="button">Back</button><button type="button">Next</button><input type="range" min="0" step="0.01" value="0" aria-label="Place in the steps"><button type="button">Start over</button></div>
+<div class="now"><p class="two"><strong id="cellsNow"></strong> numbers in view<span class="quiet" id="colNow"></span></p>
+<div class="dials"><label for="zoomRange">Zoom out</label><input type="range" id="zoomRange" min="-1.2" max="12" step="0.01" value="0"></div>
+<div class="row fig-actions"><button type="button" id="goCell">One number</button><button type="button" id="goRow">One row</button><button type="button" id="goAll">Everything</button></div>
+<div class="copies pair"><div>I can <mark>spend</mark><code></code></div><div>I only have $20 left and I can <mark>spend</mark><code></code></div></div></div>
+</div>
+</div>
+</figure>
+
+<p id="edit-20">Giving each token its own list of numbers lets the model learn how words relate to one another, no matter where they ended up in the vocabulary. You can picture a three-number embedding as a point in 3D space, and a 4,096-number embedding is the same idea with 4,096 coordinates. Having thousands of coordinates lets <em>hours</em> sit near <em>days</em> along directions that track units of time, while still sharing coordinates with <em>money</em> as something you can spend. As the model sees words in similar contexts, their embeddings drift closer together.</p>
+
+<figure class="fig vs" id="learn" data-place="wide">
+<p class="lead">This tiny model actually trains right in your browser on 54 short sentences, starting every word with three random numbers and tracking nine of them here. With so few sentences to learn from, it predicts both the word before and the word after each word instead of only what comes next.</p>
+<div class="stage">
+<div class="board"><canvas class="ink" tabindex="0" role="application" aria-label="Words as points in three dimensions, moving into groups as a small model trains. Arrow keys rotate the view."></canvas></div>
+<div class="told">
+<p class="cap" aria-live="polite"></p>
+<div class="row steps fig-actions"><button type="button">Back</button><button type="button">Next</button><input type="range" min="0" step="0.01" value="0" aria-label="Place in the steps"><button type="button">Start over</button></div>
+<div class="now"><div class="half"><p><strong id="stepNow"></strong> of training</p><div class="pair one"><p>Their three numbers</p><table><tbody id="vecRows"></tbody></table></div></div>
+<div class="half"><div class="pair one"><p id="corpH">A few of the 54 sentences</p><ul id="corp"></ul></div>
+<div class="row fig-actions"><span><em>blicket</em> in sentences about</span><button type="button" data-where="time" aria-pressed="false">time</button><button type="button" data-where="money" aria-pressed="false">money</button><button type="button" data-where="animals" aria-pressed="false">animals</button></div>
+<div class="row fig-actions"><button type="button" id="reseed">New random numbers</button></div></div></div>
+</div>
+</div>
+</figure>
+
+<p id="edit-21">An embedding table has an obvious limit, though, because every row in it is fixed. Whenever a token shows up, the model pulls the exact same row out of the spreadsheet, no matter what sentence it appeared in. <em>Spend</em> starts with the same vector whether the sentence is about time or money, just as <em>bank</em> starts out the same next to <em>river</em> or <em>account</em>. If the sentence had begun with “I only have $20 left and I can spend,” you’d expect something very different next, yet the lookup table still hands over the exact same three rows for <em>I</em>, <em>can</em>, and <em>spend</em>.</p>
+
+<p id="edit-22">To get around that limit, the model copies each token’s embedding out of the spreadsheet and passes those working copies through the layers of a neural network called a <em>transformer</em>. Inside those layers, each vector gets updated using information from the words leading up to it, while the spreadsheet itself stays untouched once training is done. By the last layer, the updated vector sitting at <em>spend</em> can carry context from everything before it, including the $20 from earlier, so that single final vector is all we need to look at.</p>
+
+<p id="edit-22b">We’ll take a closer look at what happens inside the transformer in Part 2. For now, let’s skip ahead and see what the model does with that final vector.</p>
+
+<h2 id="how-do-we-predict-the-next-word">How do we predict the next word?</h2>
+
+<p id="edit-24">How does the model go from 4,096 numbers describing the sentence so far to a probability for each of the 100,000 tokens that might come next? Every token in the vocabulary has a matching list of 4,096 output weights. Multiplying each number in the final vector by its matching weight and adding the products together gives the <em>dot product</em> of the two vectors, a single score measuring how well they line up. Entries with the same sign push the score up, opposite signs pull it down, and a weight of zero ignores that entry altogether.</p>
+
+<p id="edit-25">The whole calculation is easy to do by hand if we shrink the vectors down to three numbers and give the model just three words to choose from. Suppose the final vector at the <em>spend</em> position, called <span class="v"><math><mi mathvariant="normal">h</mi></math></span> for <em>hidden state</em>, looks like this.</p>
+
+<div id="edit-26" class="math" style="--wide:3.7"><math displaystyle="true" class="part"><mi mathvariant="normal">h</mi></math><wbr><math displaystyle="true" class="part"><mrow><mrow></mrow><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="true">[</mo><mtable class="matrix"><mtr><mtd><mn>2</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr></mtable><mo fence="true" form="postfix" stretchy="true">]</mo></mrow></mrow></math></div>
+
+<p id="edit-27">In a real model, individual numbers inside a vector don’t usually map cleanly to a single human concept, but to see what the dot product does, imagine the first entry tracks time, the second tracks something you can spend, and the third tracks longer stretches. For <em>hours</em>, the weights 1, 1, and 0 reward both time and something you can spend while ignoring the third slot, and that gives a score of</p>
+
+<div id="edit-28" class="math" style="--wide:12.4"><math displaystyle="true" class="part"><msub><mi mathvariant="normal">z</mi><mtext>hours</mtext></msub></math><wbr><math displaystyle="true" class="part"><mrow><mrow></mrow><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>2</mn><mo>×</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>1</mn><mo>×</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>1</mn><mo>×</mo><mn>0</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math><wbr><math displaystyle="true" class="part"><mrow><mrow></mrow><mo>=</mo><mn>3</mn></mrow></math></div>
+
+<p id="edit-29">We use the same three numbers from <span class="v"><math><mi mathvariant="normal">h</mi></math></span> to score <em>days</em> and <em>money</em>. All that changes is which set of weights we multiply them by.</p>
+
+<div id="edit-30" class="math has-stack" style="--wide:19.6;--stack:14.8"><span class="lined"><math display="block" class="tml-display" style="display:block math;"><mtable displaystyle="true" class="tml-jot"><mtr><mtd class="tml-right" style="padding-left:0em;padding-right:0em;"><msub><mi mathvariant="normal">z</mi><mtext>days</mtext></msub></mtd><mtd class="tml-left" style="padding-left:0em;padding-right:0em;"><mrow><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>2</mn><mo>×</mo><mn>0</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>1</mn><mo>×</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>1</mn><mo>×</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mn>2</mn></mrow></mtd></mtr><mtr><mtd class="tml-right" style="padding-left:0em;padding-right:0em;"><msub><mi mathvariant="normal">z</mi><mtext>money</mtext></msub></mtd><mtd class="tml-left" style="padding-left:0em;padding-right:0em;"><mrow><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>2</mn><mo>×</mo><mrow><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><mn>1</mn></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>1</mn><mo>×</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>1</mn><mo>×</mo><mn>0</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mo form="prefix" stretchy="false">−</mo><mn>1</mn></mrow></mtd></mtr></mtable></math></span><span class="stack"><math displaystyle="true" class="first"><mrow><msub><mi mathvariant="normal">z</mi><mtext>days</mtext></msub><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>2</mn><mo>×</mo><mn>0</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>1</mn><mo>×</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>1</mn><mo>×</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math><math displaystyle="true" class="on"><mrow><mrow></mrow><mo>=</mo><mn>2</mn></mrow></math><math displaystyle="true" class="first"><msub><mi mathvariant="normal">z</mi><mtext>money</mtext></msub></math><math displaystyle="true" class="on"><mrow><mrow></mrow><mo>=</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>2</mn><mo>×</mo><mrow><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><mn>1</mn></mrow><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>1</mn><mo>×</mo><mn>1</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>1</mn><mo>×</mo><mn>0</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math><math displaystyle="true" class="on"><mrow><mrow></mrow><mo>=</mo><mo form="prefix" stretchy="false">−</mo><mn>1</mn></mrow></math></span></div>
+
+<p id="edit-31"><em>Money</em> ends up negative because its −1 weight on the first slot outweighs its +1 on the second when the context leans toward time. Each of these raw scores is called a <em>logit</em>, and with a vocabulary of three words, the model produces three logits.</p>
+
+<table id="edit-32">
+<thead>
+<tr>
+<th>Word</th>
+<th>Output weights</th>
+<th style="text-align:right">Logit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>hours</td>
+<td>[1, 1, 0]</td>
+<td style="text-align:right">3</td>
+</tr>
+<tr>
+<td>days</td>
+<td>[0, 1, 1]</td>
+<td style="text-align:right">2</td>
+</tr>
+<tr>
+<td>money</td>
+<td>[−1, 1, 0]</td>
+<td style="text-align:right">−1</td>
+</tr>
+</tbody>
+</table>
+
+<p id="edit-33">If we stack the three rows of weights on top of one another, we can write all three dot products as a single matrix multiplication.</p>
+
+<div id="edit-34" class="math" style="--wide:9.1"><math displaystyle="true" class="part"><mrow><mrow><munder accentunder="false"><munder accentunder="true"><mrow><mo fence="true" form="prefix" stretchy="true">[</mo><mtable class="matrix"><mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mrow><mo form="prefix" stretchy="false">−</mo><mn>1</mn></mrow></mtd><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr></mtable><mo fence="true" form="postfix" stretchy="true">]</mo></mrow><mo stretchy="true" style="math-depth:0;">⏟</mo></munder><mi mathvariant="normal">W</mi></munder></mrow><mspace width="0.5em"></mspace><mrow><munder accentunder="false"><munder accentunder="true"><mrow><mo fence="true" form="prefix" stretchy="true">[</mo><mtable class="matrix"><mtr><mtd><mn>2</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr></mtable><mo fence="true" form="postfix" stretchy="true">]</mo></mrow><mo stretchy="true" style="math-depth:0;">⏟</mo></munder><mi mathvariant="normal">h</mi></munder></mrow></mrow></math><wbr><math displaystyle="true" class="part"><mrow><mrow></mrow><mo>=</mo><mrow><munder accentunder="false"><munder accentunder="true"><mrow><mo fence="true" form="prefix" stretchy="true">[</mo><mtable class="matrix"><mtr><mtd><mn>3</mn></mtd></mtr><mtr><mtd><mn>2</mn></mtd></mtr><mtr><mtd><mrow><mo form="prefix" stretchy="false">−</mo><mn>1</mn></mrow></mtd></mtr></mtable><mo fence="true" form="postfix" stretchy="true">]</mo></mrow><mo stretchy="true" style="math-depth:0;">⏟</mo></munder><mi mathvariant="normal">z</mi></munder></mrow></mrow></math></div>
+
+<p id="edit-35">You’ll usually see this written as <span class="kept"><span class="v"><math><mrow><mi mathvariant="normal">z</mi><mo>=</mo><mi mathvariant="normal">W</mi><mi mathvariant="normal">h</mi></mrow></math></span>,</span> where <span class="v"><math><mi mathvariant="normal">W</mi></math></span> holds the learned output weights, <span class="v"><math><mi mathvariant="normal">h</mi></math></span> is the final vector from the transformer, and <span class="v"><math><mi mathvariant="normal">z</mi></math></span> is the vector of logits. With 100,000 tokens and 4,096 weights per row, <span class="v"><math><mi mathvariant="normal">W</mi></math></span> is the exact same shape as the embedding spreadsheet we started with. Some models, including <span class="kept">GPT-2</span>, actually reuse that same table at both ends, while many larger models learn a separate output matrix with another 409.6 million parameters of its own.</p>
+
+<p id="edit-36">I picked these particular numbers to keep the arithmetic easy. In a real model, every weight in <span class="v"><math><mi mathvariant="normal">W</mi></math></span> starts out random and gets adjusted during training alongside the embedding table and the layers inside the transformer. Together, all of those learned numbers are the model’s <em>parameters</em>, and once training finishes they stay frozen. Values like <span class="v"><math><mi mathvariant="normal">h</mi></math></span> and <span class="v"><math><mi mathvariant="normal">z</mi></math></span> are <em>activations</em> instead, computed fresh from whatever text the model is reading, which is how the same fixed matrix <span class="v"><math><mi mathvariant="normal">W</mi></math></span> can assign completely different scores to two different sentences.</p>
+
+<figure class="fig vs" id="rulers" data-place="wide">
+<p class="lead">We can also draw that matrix multiplication directly, with one ruler for each word.</p>
+<div class="stage">
+<div class="board"><canvas class="ink" tabindex="0" role="application" aria-label="An arrow called h, and where it lands on three fixed rulers for hours, days, and money. Arrow keys rotate the view. The sliders below change h."></canvas></div>
+<div class="told">
+<p class="cap" aria-live="polite"></p>
+<div class="row steps fig-actions"><button type="button">Back</button><button type="button">Next</button><input type="range" min="0" step="0.01" value="0" aria-label="Place in the steps"><button type="button">Start over</button></div>
+<div class="now"><div class="half"><div class="dials"><label for="h0">time</label><input type="range" id="h0" min="-2.5" max="2.5" step="0.1"><output id="hv0" for="h0"></output><label for="h1">spend</label><input type="range" id="h1" min="-2.5" max="2.5" step="0.1"><output id="hv1" for="h1"></output><label for="h2">longer</label><input type="range" id="h2" min="-2.5" max="2.5" step="0.1"><output id="hv2" for="h2"></output></div></div>
+<div class="half"><p id="win"></p><table class="sums"><tbody><tr><th scope="row"><i></i>hours</th><td></td><td></td></tr><tr><th scope="row"><i></i>days</th><td></td><td></td></tr><tr><th scope="row"><i></i>money</th><td></td><td></td></tr></tbody></table>
+<div class="row"><button type="button" data-h="[2,1,1]" aria-pressed="true">“I can spend”</button><button type="button" data-h="[-2,1,1]" aria-pressed="false">“I only have $20 left and I can spend”</button><button type="button" id="manyRulers" aria-pressed="false">170 more rulers</button></div></div></div>
+</div>
+</div>
+</figure>
+
+<p id="edit-37">Back in our example, the model gave scores of 3 to <em>hours</em>, 2 to <em>days</em>, and −1 to <em>money</em>. That tells us <em>hours</em> is the top pick, though not how confident the model is. The obvious way to turn those scores into percentages is to divide each one by their sum of 4, which gives probabilities of 75%, 50%, and −25%.</p>
+
+<p id="edit-38">Nothing stops a neural network from producing negative numbers, so we need a way to make every score positive without scrambling their order. Squaring each score wouldn’t work, since a terrible score like −10 would turn into +100 and beat everything else. Instead, we raise a positive constant to the power of each score before dividing by their sum. Any base bigger than 1 keeps larger scores larger while guaranteeing that every result stays positive, and Euler’s number, <span class="kept"><span class="v"><math><mi mathvariant="normal">e</mi></math></span></span> (about 2.718), is the usual choice because it makes the calculus during training much cleaner. Raising <span class="v"><math><mi mathvariant="normal">e</mi></math></span> to the power of −1 is just <span class="v"><math><mrow><mn>1</mn><mo>/</mo><mi mathvariant="normal">e</mi></mrow></math></span>, or about 0.37.</p>
+
+<table id="edit-39">
+<thead>
+<tr>
+<th>Word</th>
+<th style="text-align:right">Logit</th>
+<th style="text-align:right">Value of <span class="v"><math><mi mathvariant="normal">e</mi></math></span> raised to that power</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>hours</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">20.09</td>
+</tr>
+<tr>
+<td>days</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">7.39</td>
+</tr>
+<tr>
+<td>money</td>
+<td style="text-align:right">−1</td>
+<td style="text-align:right">0.37</td>
+</tr>
+</tbody>
+</table>
+
+<p id="edit-40">Now that all three numbers are positive, we can divide each one by their sum. For <em>hours</em>, we get</p>
+
+<div id="edit-41" class="math" style="--wide:11.5"><math displaystyle="true" class="part"><mrow><mi mathvariant="normal">P</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mtext>hours</mtext><mo lspace="0.22em" rspace="0.22em" stretchy="false">|</mo><mtext>I can spend</mtext><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math><wbr><math displaystyle="true" class="part"><mrow><mrow></mrow><mo>=</mo><mfrac linethickness="1px"><msup><mi mathvariant="normal">e</mi><mn class="tml-sml-pad">3</mn></msup><mrow><msup><mi mathvariant="normal">e</mi><mn class="tml-sml-pad">3</mn></msup><mo>+</mo><msup><mi mathvariant="normal">e</mi><mn class="tml-sml-pad">2</mn></msup><mo>+</mo><msup><mi mathvariant="normal">e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><mn>1</mn></mrow></msup></mrow></mfrac></mrow></math></div>
+
+<div id="edit-42" class="math cont" style="--wide:15.7"><math display="block" class="tml-display" style="display:block math;"><mrow><mo>≈</mo><mfrac linethickness="1px"><mn>20.09</mn><mrow><mn>20.09</mn><mo>+</mo><mn>7.39</mn><mo>+</mo><mn>0.37</mn></mrow></mfrac><mo>≈</mo><mn>0.7214</mn></mrow></math></div>
+
+<p id="edit-43">The vertical bar means “given,” so we read the expression on the left as the probability the model assigns to <em>hours</em>, given that it has just read “I can spend.” Repeating the calculation for the other two words gives us the model’s full probability distribution over its vocabulary. When we use a trained model to write text, we sample the next token according to these probabilities, so <em>hours</em> shows up most of the time, <em>days</em> sometimes, and <em>money</em> rarely.</p>
+
+<table id="edit-44">
+<thead>
+<tr>
+<th>Word</th>
+<th style="text-align:right">Logit</th>
+<th style="text-align:right">Probability</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>hours</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">72.14%</td>
+</tr>
+<tr>
+<td>days</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">26.54%</td>
+</tr>
+<tr>
+<td>money</td>
+<td style="text-align:right">−1</td>
+<td style="text-align:right">1.32%</td>
+</tr>
+</tbody>
+</table>
+
+<p id="edit-45">This function is called <em>softmax</em>. If we simply picked the token with the highest score every time, the model would always choose <em>hours</em>. Softmax gives us a way to favor tokens with higher scores while still assigning some probability to every other token in the vocabulary.</p>
+
+<p id="edit-45b">For a vocabulary of any size, the probability of token <span class="v"><math><mi mathvariant="normal">i</mi></math></span> is given by</p>
+
+<div id="edit-46" class="math" style="--wide:4.6"><math displaystyle="true" class="part"><msub><mi mathvariant="normal">p</mi><mi mathvariant="normal">i</mi></msub></math><wbr><math displaystyle="true" class="part"><mrow><mrow></mrow><mo>=</mo><mfrac linethickness="1px"><msup><mi mathvariant="normal">e</mi><msub class="tml-sml-pad"><mi mathvariant="normal">z</mi><mi mathvariant="normal">i</mi></msub></msup><mstyle scriptlevel="0" displaystyle="true"><mrow><munderover><mo class="grows" movablelimits="false">∑</mo><mrow><mi mathvariant="normal">j</mi><mo>=</mo><mn>1</mn></mrow><mi mathvariant="normal">V</mi></munderover></mrow><msup><mi mathvariant="normal">e</mi><msub class="tml-sml-pad"><mi mathvariant="normal">z</mi><mi mathvariant="normal">j</mi></msub></msup></mstyle></mfrac></mrow></math></div>
+
+<p id="edit-47">Here, <span class="v"><math><msub><mi mathvariant="normal">z</mi><mi mathvariant="normal">i</mi></msub></math></span> is the logit for token <span class="kept"><span class="v"><math><mi mathvariant="normal">i</mi></math></span>,</span> and <span class="v"><math><mi mathvariant="normal">V</mi></math></span> is the size of the vocabulary. The Greek letter sigma (<span class="v"><math><mo>∑</mo></math></span>) in the denominator simply tells us to add up <span class="v"><math><msup><mi mathvariant="normal">e</mi><msub class="tml-sml-pad"><mi mathvariant="normal">z</mi><mi mathvariant="normal">j</mi></msub></msup></math></span> for every token in the list. In our full model, that sum would have 100,000 terms instead of three.</p>
+
+<p id="edit-48">Raising <span class="v"><math><mi mathvariant="normal">e</mi></math></span> to the power of each logit doesn’t just keep the numbers positive. It also gives softmax a particularly nice property when we compare the probabilities of two tokens. From the table above, the model considers <em>hours</em> about 2.72 times as likely as <em>days</em>, and writing out the ratio of their probabilities shows why.</p>
+
+<div id="edit-50" class="math" style="--wide:9.2"><math displaystyle="true" class="part"><mfrac linethickness="1px"><msub><mi mathvariant="normal">p</mi><mtext>hours</mtext></msub><msub><mi mathvariant="normal">p</mi><mtext>days</mtext></msub></mfrac></math><wbr><math displaystyle="true" class="part"><mrow><mrow></mrow><mo>=</mo><mfrac linethickness="1px"><msup><mi mathvariant="normal">e</mi><mn class="tml-sml-pad">3</mn></msup><msup><mi mathvariant="normal">e</mi><mn class="tml-sml-pad">2</mn></msup></mfrac></mrow></math><wbr><math displaystyle="true" class="part"><mrow><mrow></mrow><mo>=</mo><msup><mi mathvariant="normal">e</mi><mrow class="tml-sml-pad"><mn>3</mn><mo lspace="0.1em" rspace="0.1em">−</mo><mn>2</mn></mrow></msup><mo>=</mo><msup><mi mathvariant="normal">e</mi><mn class="tml-sml-pad">1</mn></msup><mo>≈</mo><mn>2.72</mn></mrow></math></div>
+
+<p id="edit-51">Since both probabilities share the same denominator, it cancels out, so the score for <em>money</em> (or any of the other 99,998 tokens) never affects the ratio between <em>hours</em> and <em>days</em>. And because dividing two powers of <span class="v"><math><mi mathvariant="normal">e</mi></math></span> is equivalent to subtracting their exponents, that ratio depends entirely on the <em>difference</em> between the two logits. We’d get the exact same result if their logits were 8 and 7, or even −98 and −99, and we could add 100 to every logit in the vocabulary without changing a single probability.</p>
+
+<p id="edit-51b">Multiplying the logits is a different story. Doubling our three logits from 3, 2, and −1 to 6, 4, and −2 doubles the gap between <em>hours</em> and <em>days</em>. Now <em>hours</em> is <span class="kept"><span class="v"><math><msup><mi mathvariant="normal">e</mi><mn class="tml-sml-pad">2</mn></msup></math></span>,</span> or about 7.39 times as likely as <em>days</em>, and its probability climbs from 72% to 88%. Multiply the original logits by 10 and the probability of <em>hours</em> reaches 99.995%, while dividing them by 2 has the opposite effect, bringing the probabilities closer together.</p>
+
+<p id="edit-51t-intro">If you’ve ever played around with the <em>temperature</em> setting in an AI app, this is what you were adjusting. Before applying softmax, we divide every logit by a number called the temperature, <span class="kept"><span class="v"><math><mi mathvariant="normal">T</mi></math></span>.</span></p>
+
+<div id="edit-51t" class="math" style="--wide:5.8"><math displaystyle="true" class="part"><msub><mi mathvariant="normal">p</mi><mi mathvariant="normal">i</mi></msub></math><wbr><math displaystyle="true" class="part"><mrow><mrow></mrow><mo>=</mo><mfrac linethickness="1px"><msup><mi mathvariant="normal">e</mi><mrow class="tml-sml-pad"><msub><mi mathvariant="normal">z</mi><mi mathvariant="normal">i</mi></msub><mo>/</mo><mi mathvariant="normal">T</mi></mrow></msup><mstyle scriptlevel="0" displaystyle="true"><mrow><munderover><mo class="grows" movablelimits="false">∑</mo><mrow><mi mathvariant="normal">j</mi><mo>=</mo><mn>1</mn></mrow><mi mathvariant="normal">V</mi></munderover></mrow><msup><mi mathvariant="normal">e</mi><mrow class="tml-sml-pad"><msub><mi mathvariant="normal">z</mi><mi mathvariant="normal">j</mi></msub><mo>/</mo><mi mathvariant="normal">T</mi></mrow></msup></mstyle></mfrac></mrow></math></div>
+
+<p id="edit-51t-out">At a temperature of 1, nothing changes. A temperature of 0.5 is equivalent to doubling the logits, and a temperature of 2 cuts them in half. Lower temperatures make the model more likely to choose its highest-scoring tokens, while higher temperatures give less likely alternatives a better chance of being selected.</p>
+
+<figure class="fig vs" id="comb" data-place="wide">
+<p class="lead">Picture softmax as a bar sliding beneath the curve <em>e<sup>x</sup></em>.</p>
+<div class="stage">
+<div class="board"><canvas class="ink" tabindex="0" role="application" aria-label="Three scores on a bar that slides along an exponential curve until their heights add up to one. Left and right arrow keys slide the bar."></canvas></div>
+<div class="told">
+<p class="cap" aria-live="polite"></p>
+<div class="row steps fig-actions"><button type="button">Back</button><button type="button">Next</button><input type="range" min="0" step="0.01" value="0" aria-label="Place in the steps"><button type="button">Start over</button></div>
+<div class="now"><div class="half"><table class="odds"><thead><tr><th>Word</th><th>Logit</th><th>Probability</th></tr></thead><tbody><tr><th scope="row"><i></i>hours</th><td><button type="button" data-nudge="-1" data-i="0" aria-label="Lower this logit by 1">−</button><output></output><button type="button" data-nudge="1" data-i="0" aria-label="Raise this logit by 1">+</button></td><td></td></tr><tr><th scope="row"><i></i>days</th><td><button type="button" data-nudge="-1" data-i="1" aria-label="Lower this logit by 1">−</button><output></output><button type="button" data-nudge="1" data-i="1" aria-label="Raise this logit by 1">+</button></td><td></td></tr><tr><th scope="row"><i></i>money</th><td><button type="button" data-nudge="-1" data-i="2" aria-label="Lower this logit by 1">−</button><output></output><button type="button" data-nudge="1" data-i="2" aria-label="Raise this logit by 1">+</button></td><td></td></tr></tbody></table></div>
+<div class="half"><p><span id="combRatio"></span><br><span class="quiet" id="combSlide"></span></p>
+<div class="dials"><label for="combT">Temperature</label><input type="range" id="combT" min="-0.7" max="0.7" step="0.01" value="0"><output id="combTo" for="combT"></output></div>
+<div class="row fig-actions"><button type="button" data-add="100">Add 100 to all</button><button type="button" data-add="-100">Subtract 100 from all</button><button type="button" class="last" id="combReset">Back to 3, 2, and −1</button></div></div></div>
+</div>
+</div>
+</figure>
+
+<p id="edit-51c">So far we’ve only checked one vector <span class="v"><math><mi mathvariant="normal">h</mi></math></span> at a time. What if we look at every possible <span class="v"><math><mi mathvariant="normal">h</mi></math></span> at once and see which word wins where?</p>
+
+<figure class="fig vs" id="map" data-place="wide">
+<p class="lead">Here are thousands of possible <span class="v"><math><mi mathvariant="normal">h</mi></math></span> vectors, plotted in the same 3D space as the rulers.</p>
+<div class="stage">
+<div class="board"><canvas class="gl" aria-hidden="true"></canvas><canvas class="ink" tabindex="0" role="application" aria-label="A map of every possible h, marked by the word each one sampled. Arrow keys move h, or rotate the view when it is tilted."></canvas><p id="noGL" hidden>This drawing needs WebGL, which is turned off in this browser.</p></div>
+<div class="told">
+<p class="cap" aria-live="polite"></p>
+<div class="row steps fig-actions"><button type="button">Back</button><button type="button">Next</button><input type="range" min="0" step="0.01" value="0" aria-label="Place in the steps"><button type="button">Start over</button></div>
+<div class="now"><div class="half"><p id="likely"></p><table class="odds"><thead><tr><th>Word</th><th>Logit</th><th>Probability</th><th>Samples</th></tr></thead><tbody><tr><th scope="row"><i></i>hours</th><td></td><td></td><td></td></tr><tr><th scope="row"><i></i>days</th><td></td><td></td><td></td></tr><tr><th scope="row"><i></i>money</th><td></td><td></td><td></td></tr></tbody></table>
+<p>1,000 samples at this <em>h</em>. The first one gave “I can spend <mark id="roll"></mark>.”</p>
+<canvas id="lens" role="img" aria-label="1,000 samples, counted in the table above"></canvas></div>
+<div class="half"><div class="dials"><label for="mapT">Temperature</label><input type="range" id="mapT" min="-1" max="1" step="0.01" value="0"><output id="mapTo" for="mapT"></output><label for="m1">spend</label><input type="range" id="m1" min="-6" max="6" step="0.1"><output id="mv1" for="m1"></output></div>
+<div class="row"><button type="button" id="mapView" aria-pressed="false">From above</button><button type="button" id="mapAvg" aria-pressed="false">Exact probabilities</button></div>
+<div class="row fig-actions"><button type="button" id="mapRoll">Sample again</button><button type="button" class="last" id="mapReset">Reset <em>h</em></button></div></div></div>
+</div>
+</div>
+<figcaption>Moving along “spend” shifts all three logits equally only because all three words happen to share the same weight on it.</figcaption>
+</figure>
+
+<p class="series-bridge">We’ve now seen what happens at either end of a language model, but there’s still a lot that goes on in between. To work through the math in this post, I made up the three numbers in <span class="kept"><span class="v"><math><mi mathvariant="normal">h</mi></math></span>.</span> So how does a real model arrive at those numbers? If <em>spend</em> starts out with the same embedding every time it appears, how do the words preceding it influence what the model predicts next? In Part 2, we’ll take a look inside the transformer to find out.</p>

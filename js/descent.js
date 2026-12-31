@@ -1,16 +1,17 @@
 // A sun coming down a hill, photographed at every step. The hill is the error
-// of the workbook's model, and the steps are gradient descent, the way it
+// of the post's model, and the steps are gradient descent, the way it
 // learns: measure the slope under you, step downhill in proportion to it,
 // repeat. Steps are even on the long arms and shrink in the bowl. Pick the sun up, put it anywhere, and it walks
 // back to the same place, because the curve has only one lowest point.
 // A trained model keeps where it ended and nothing of how it got there, so once
 // the essay has been read the steps go, first to last, and the sun stays.
-// It is drawn in cells because the lesson happens in a spreadsheet: yellow for
-// the current values, red for the steps, as in the workbook.
 
 import { STRIDE } from './dots.js?v=5';
 
-// The workbook's own error, from its 150 samples: the average loss, and its slope,
+// How far from the words the steps begin to thin out, in pixels.
+const QUIET = 36;
+
+// For the 150 training samples, the loss above the minimum and its slope,
 // as the bias moves one unit at a time either side of its best value while both
 // weights stay at theirs. The arms are uneven because the samples are: 58
 // malignant, 92 benign.
@@ -64,6 +65,7 @@ export const makeDescent = ({ discs: [sun] }) => {
   let tone = new Float32Array();
   let goal = new Float32Array();
   let earth = new Float32Array();
+  let clear = new Float32Array();
   let luck = new Float32Array();
   let prints = [];
   let from = 0;
@@ -158,6 +160,7 @@ export const makeDescent = ({ discs: [sun] }) => {
         }
       }
     }
+    if (prints.length) for (let i = 0; i < goal.length; i += 1) if (!earth[i]) goal[i] *= clear[i];
     fading = true;
   };
 
@@ -197,6 +200,7 @@ export const makeDescent = ({ discs: [sun] }) => {
     tone = new Float32Array(count);
     goal = new Float32Array(count);
     earth = new Float32Array(count);
+    clear = new Float32Array(count).fill(1);
     luck = new Float32Array(count);
     scene.marks = new Float32Array(count * STRIDE);
     spread = 0;
@@ -210,6 +214,13 @@ export const makeDescent = ({ discs: [sun] }) => {
       home[i * 2 + 1] = y;
       const under = y - tops[col];
       if (under > 0) earth[i] = 0.95 * Math.exp(-under / (height * 0.5));
+      // Steps thin out before they reach the words, for a sun dropped beside them.
+      // On a narrow page the hill never climbs that high.
+      if (!narrow) {
+        const away = Math.hypot(Math.max(home[i * 2] - page.right, 0), Math.max(y - bottom, 0));
+        const share = Math.min(away / QUIET, 1);
+        clear[i] = share * share * (3 - 2 * share);
+      }
       luck[i] = hash(i * 2);
       scene.marks[i * STRIDE + 6] = red;
       scene.marks[i * STRIDE + 7] = green;
