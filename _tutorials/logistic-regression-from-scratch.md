@@ -4,7 +4,7 @@ date: 2026-02-19
 author: Hunter Colson
 drawing: descent
 picture: A yellow sun at the bottom of a red hill made of spreadsheet cells, with every step of its way down still showing.
-note: I built the hill out of spreadsheet cells, using the average loss across all 150 samples to determine its shape. Each point along the hill corresponds to a different value of the bias, with both learned weights held fixed. One side is steeper than the other because 92 of the samples were benign and 58 were malignant. Wherever you drag the sun, gradient descent brings it back to the same point at the bottom.
+note: I built the hill out of spreadsheet cells along the average loss curve for the 150 samples, varying the bias while holding both learned weights fixed. Its two sides have different slopes because the dataset has 92 benign samples and 58 malignant ones. Wherever you drag the sun, gradient descent brings it back to the same point at the bottom.
 subtitle: Train a model in Excel, then follow the calculations that make it learn.
 description: A hands-on guide to logistic regression using an Excel workbook, from the first weight update to probabilities, gradients, and the limits of training accuracy.
 tags:
