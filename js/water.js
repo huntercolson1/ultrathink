@@ -269,11 +269,11 @@ export const makeWater = () => {
   scene.press = (x, y) => { if (y > horizon) drop(x, y, 3.2, 6); };
 
   scene.finish = (still) => {
+    if (still) return;
     from = to;
     to = nothing;
     fresh = true;
     turn = 1;
-    if (still) return;
     drop(seen.x, seen.y, 1.4, 9);
     spread(seen.x, seen.y);
   };

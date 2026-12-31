@@ -1,0 +1,192 @@
+/* One hand for the whole essay: type, disclosures, and everything that can be
+   pressed or held. Loaded last, so that each figure's own file is only its drawing. */
+
+/* ---- Type ------------------------------------------------------------------ */
+
+.post {
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+.post :is(code, pre, kbd) { font-family: var(--mono); font-size: 0.88em; font-variant-ligatures: none; }
+.post pre code { font-size: 1em; }
+.post pre { line-height: var(--step); }
+
+/* Headings are the size of the text, as they are on the rest of the site. What sets
+   a part off is the room above it. */
+.prose > :is(h2, h3) { text-wrap: balance; }
+
+/* What someone says in the essay is there to be read. Who says it is a label. */
+.prose blockquote { color: var(--ink); }
+.prose blockquote .read-source { font-size: 15px; }
+
+/* The second line of a calculation goes on from the first one's equals sign. */
+@media (width >= 640px) {
+  .prose .math.cont math { margin-left: 8.36em; }
+}
+
+/* ---- What opens ------------------------------------------------------------ */
+
+.post .prose summary {
+  width: fit-content;
+  min-height: 0;
+  padding: 9px 0;
+  color: var(--mute);
+  font-size: 17px;
+  line-height: var(--step);
+  list-style: none;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.post .prose summary::-webkit-details-marker { display: none; }
+
+.post .prose summary:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.post .prose .inset { width: 100%; margin: 0; padding: 0; }
+.post .detour { margin-block: calc(var(--step) - 9px); }
+.post .detour[open] > summary { margin-bottom: 13px; }
+.post .detour + .detour { margin-top: -9px; }
+
+/* An aside is held by the line it opened from. */
+/* Beside the words. A figure wider than they are lies over it, on paper of its own. */
+.post .detour.math-extra .fig[data-place] { background: var(--paper); }
+@media (width <= 500px) { .post .detour.math-extra .fig { margin-left: -20px; background: var(--paper); } }
+.post .detour.math-extra[open] > :not(summary) { padding-left: 20px; box-shadow: inset 1px 0 var(--rest); }
+.post .detour.math-extra[open] { margin-bottom: calc(var(--step) * 1.5); }
+
+/* ---- What can be pressed ---------------------------------------------------
+   Two kinds of words. An option is one of several, and the chosen one has a
+   thick green line under it. An action does something, and has a thin line of ink.
+   Neither changes its width, so a row of them never moves. The highlighter is only
+   for quantities. */
+
+.post .stage.stage :is(
+  button[aria-pressed]:not(.as-drawn, .ru-bracket *, .grad-matrix tbody *, .riddle *, .typing *, .choice *),
+  .tri-switch[aria-pressed]) {
+  min-width: 0;
+  min-height: 44px;
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--rest) 75%, transparent);
+  text-decoration-thickness: 1px;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 6px;
+  cursor: pointer;
+  transition: text-decoration-color 0.15s;
+}
+
+.post .stage.stage :is(
+  button[aria-pressed="true"]:not(.as-drawn, .ru-bracket *, .grad-matrix tbody *, .riddle *, .typing *, .choice *),
+  .tri-switch[aria-pressed="true"]) {
+  text-decoration-color: var(--green);
+  text-decoration-thickness: 3px;
+}
+
+.post .stage.stage :is(
+  .ru-actions, .grad-actions, .drawer-bar, .retrace, .draws, .fc-bank, .fc-control, .tri-footer, .sky-controls, .throw, .turn-told, .opening-actions, .skyline, .loop-study, .fig-actions
+) button:not([aria-pressed]),
+.post .stage.stage :is(.opening-link, .does, .sky-action:not([aria-pressed]), .next-ten, .replay-log, .turn-again, .own) {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: currentcolor;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .post .stage.stage :is(button[aria-pressed="false"], .tri-switch[aria-pressed="false"]):not(.as-drawn, .ru-bracket *, .grad-matrix tbody *, .riddle *, .typing *, .choice *):hover {
+    text-decoration-color: var(--ink);
+  }
+
+  .post .stage.stage :is(.ru-actions, .grad-actions, .drawer-bar, .retrace, .draws, .fc-bank, .fc-control, .tri-footer, .sky-controls, .throw, .turn-told, .skyline, .loop-study) button:not([aria-pressed]):hover,
+  .post .stage.stage :is(.opening-link, .does, .sky-action:not([aria-pressed]), .next-ten, .replay-log, .turn-again, .own):hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+.post .stage.stage button[aria-disabled="true"]:not(.turn-add, .riddle *) {
+  color: var(--rest);
+  text-decoration-color: transparent;
+  cursor: default;
+}
+
+.post .stage :is(button, summary, [role="button"]):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+  border-radius: 1px;
+}
+
+/* ---- What can be held ------------------------------------------------------
+   One ring everywhere: green, two pixels, with paper in it. It fills while it
+   is in the hand. */
+
+.post .stage :is(circle.hold, .knob, .ru-ring, .near-ring) { stroke: var(--green); stroke-width: 2; }
+.post .stage circle.hold { fill: none; transition: fill 0.12s; }
+.post .stage .ring circle.hold { fill: var(--paper); }
+.post .stage .is-used .hold:not(.stays) { opacity: 1; }
+.post .stage .grip { cursor: grab; }
+.post .stage .grip:active { cursor: grabbing; }
+.post .stage .grip:active :is(circle.hold, .knob, .ru-ring) { fill: var(--pen); }
+.post .stage .grip:focus-visible { outline: none; }
+.post .stage .grip:focus-visible :is(.ring-focus, .focus) { stroke: var(--green); opacity: 1; }
+.by-hand .post .stage .grip :is(.ring-focus, .focus) { opacity: 0; }
+
+@media (hover: hover) {
+  .post .stage .grip:hover :is(circle.hold, .knob, .ru-ring) { fill: var(--pen); }
+}
+
+.post .tri-handle::after { border: 2px solid var(--green); }
+
+.post .stage input[type="range"]::-webkit-slider-thumb {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--green);
+  background: var(--paper);
+}
+
+.post .stage input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--green);
+  background: var(--paper);
+}
+
+.post .stage input[type="range"] { cursor: grab; touch-action: pan-y pinch-zoom; }
+.post .stage input[type="range"]:active { cursor: grabbing; }
+.post .stage input[type="range"]:is(:hover, :active)::-webkit-slider-thumb { background: var(--pen); }
+.post .stage input[type="range"]:is(:hover, :active)::-moz-range-thumb { background: var(--pen); }
+.post .stage input[type="range"]:focus-visible { outline: none; }
+.post .stage input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--green); outline-offset: 3px; }
+.post .stage input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--green); outline-offset: 3px; }
+
+/* A finger needs more than the letters. */
+.post .stage.stage button[aria-pressed]:not(.as-drawn, .ru-bracket *, .grad-matrix tbody *, .riddle *, .typing *, .choice *) { position: relative; }
+.post .stage.stage button[aria-pressed]:not(.as-drawn, .ru-bracket *, .grad-matrix tbody *, .riddle *, .typing *, .choice *)::after { content: ""; position: absolute; inset: 0 -9px; }
+
+@media print { .post .detour { display: none; } }
+
+/* ---- A phone on its side has a notch ---- */
+
+@property --edge { syntax: "<length>"; inherits: true; initial-value: 32px; }
+
+@media (height < 500px) and (orientation: landscape) {
+  :root, .post { --edge: max(32px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); }
+}

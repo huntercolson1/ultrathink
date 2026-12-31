@@ -1,0 +1,128 @@
+/* Only what these seven drawings need. Type, colour, rings, and pressed words come from the site. */
+.vs .stage { font-variant-numeric: tabular-nums; }
+.vs .board { position: relative; width: 100%; overflow: hidden; max-height: max(340px, 100svh - 200px); } /* leaves room for the words and Next on the same screen */
+.vs .board canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vs .board canvas:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+.vs .board canvas.gl { pointer-events: none; }
+.vs button { touch-action: manipulation; }
+
+/* One shape at every width, so nothing below ever moves. */
+#vocab .board { aspect-ratio: 584 / 468; }
+#learn .board { aspect-ratio: 584 / 468; }
+#comb .board { aspect-ratio: 584 / 494; }
+#rulers .board { aspect-ratio: 584 / 520; }
+#map .board { height: calc(min(var(--measure), var(--page, 100vw) - 2 * var(--edge)) + 60px); }
+#table .board { height: 598px; }
+#room .board { aspect-ratio: auto; height: 640px; }
+
+/* The words under a drawing stay with the column. */
+.vs .told { margin-top: calc(var(--step) / 2); }
+.vs[data-place="full"] .told { width: min(var(--measure), var(--page, 100vw) - 2 * var(--edge)); margin-left: var(--column); }
+.vs .cap { min-height: calc(var(--step) * 3); color: var(--ink); text-wrap: pretty; }
+.vs sup { font-size: 0.7em; line-height: 0; }
+
+.vs .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 26px; min-height: 44px; }
+.vs .row > .last { margin-left: auto; }
+.vs .steps { flex-wrap: nowrap; }
+.vs .steps input { flex: 1; min-width: 60px; }
+.vs .now { margin-top: var(--step); }
+.vs .now > * + * { margin-top: calc(var(--step) / 2); }
+.vs .now > .row + .row { margin-top: 0; }
+.vs .half > * + * { margin-top: calc(var(--step) / 2); }
+.vs .half > .row + .row { margin-top: 0; }
+.vs .fig-actions > button:first-child { margin-left: -6px; }
+.vs strong { font-weight: 600; }
+.vs .quiet, .vs .row > span { color: var(--mute); }
+.vs mark { padding: 1px 4px; background: var(--pen); color: var(--on-pen); }
+.vs code { font-family: var(--mono); font-size: 0.88em; }
+.vs p > code { padding: 1px 3px; background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
+
+/* A line of one pixel, four where it has been, as at the top of the essay. */
+.vs input[type="range"] {
+  --p: 0%;
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 50% / var(--p) 4px no-repeat,
+    linear-gradient(var(--rest), var(--rest)) 0 50% / 100% 1px no-repeat;
+}
+.vs input[type="range"]::-webkit-slider-runnable-track { height: 18px; }
+.vs input[type="range"]::-webkit-slider-thumb { appearance: none; border-radius: 50%; }
+.vs input[type="range"]::-moz-range-thumb { border-radius: 50%; }
+
+.vs .dials { display: grid; grid-template-columns: auto minmax(0, 1fr) 3.2em; align-items: center; column-gap: 20px; }
+.vs .dials output { text-align: right; font-weight: 600; }
+
+/* Tables as the essay sets them. */
+.vs table { display: table; width: 100%; border-spacing: 0; overflow: visible; }
+.vs :is(th, td) { padding: 0 0 6px; color: var(--ink); text-align: right; white-space: nowrap; }
+.vs :is(th, td):first-child { text-align: left; }
+.vs tr:last-child :is(th, td) { padding-bottom: 0; }
+.vs thead :is(th, td) { color: var(--mute); }
+.vs tbody td:last-child { font-weight: 600; }
+.vs td .lit { background: var(--pen); color: var(--on-pen); box-shadow: 0 0 0 3px var(--pen); }
+.vs th i { display: inline-block; width: 13px; height: 13px; margin-right: 9px; border: 1px solid var(--ink); border-radius: 50%; vertical-align: -1px; }
+.vs tr:nth-child(1) th i { background: var(--pen); border-color: var(--green); }
+.vs tr:nth-child(2) th i { background: var(--ink); }
+
+.vs .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; }
+.vs .pair.one { grid-template-columns: 1fr; }
+.vs .pair > * { min-width: 0; margin: 0; }
+.vs .pair p { color: var(--mute); }
+.vs .pair tbody :is(th, td) { padding: 0; font-weight: 400; }
+.vs .pair ul { height: calc(var(--step) * 5); margin: 0; padding: 0; overflow: hidden; list-style: none; }
+.vs .pair li { margin: 0; }
+.vs .pair li b { font-weight: 600; }
+
+.vs input[type="text"] { width: 100%; min-height: 44px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--ink); border-radius: 0; background: none; color: var(--ink); font: inherit; }
+.vs input[type="text"]:focus-visible { padding-bottom: 5px; border-bottom: 2px solid var(--green); outline: none; }
+.vs label.over { display: block; color: var(--mute); }
+.vs .toks { display: flex; flex-wrap: wrap; gap: 6px 3px; min-height: calc(var(--step) * 2 + 6px); font-family: var(--mono); }
+.vs .toks span { display: block; text-align: center; }
+.vs .toks b { display: block; padding: 0 3px; border-bottom: 2px solid var(--ink); background: color-mix(in srgb, var(--ink) 9%, transparent); font-weight: 500; white-space: pre; }
+.vs .toks small { color: var(--mute); font: 15px/24px system-ui, sans-serif; }
+
+.vs .copies { color: var(--mute); }
+.vs .copies code { display: block; color: var(--ink); font-size: 15px; white-space: nowrap; overflow: hidden; }
+.vs #lens { display: block; width: 100%; aspect-ratio: 5 / 2; }
+.vs #noGL { position: absolute; inset: auto 0 0; }
+
+@media (width >= 1376px) {
+  #learn .board, #comb .board { aspect-ratio: 1000 / 560; }
+  #rulers .board { aspect-ratio: 1000 / 680; }
+  #map .board { height: 780px; }
+  .vs[data-place="wide"] .told > :not(.now) { width: var(--measure); margin-inline: auto; }
+  .vs[data-place="wide"] .now { display: grid; grid-template-columns: 1fr 1fr; gap: 0 80px; }
+  .vs[data-place="wide"] .now > * { margin-top: 0; }
+}
+@media (width <= 760px) {
+  #vocab .board { aspect-ratio: 1; }
+  #room .board { height: 420px; }
+  #learn .board { aspect-ratio: 1 / 1.08; }
+  #comb .board { aspect-ratio: 1 / 1.24; }
+  #rulers .board { aspect-ratio: 1 / 1.05; }
+  #table .board { height: 442px; }
+  .vs .cap { min-height: calc(var(--step) * 5); }
+  .vs .row { gap: 0 22px; }
+  .vs .row > span { flex-basis: 100%; }
+  .vs .steps { flex-wrap: wrap; }
+  .vs .two { min-height: calc(var(--step) * 2); }
+  #mergeNow { display: block; min-height: calc(var(--step) * 2); }
+  .vs .toks { min-height: 114px; }
+  .vs .steps input { flex: 1 0 100%; order: 9; }
+  .vs .steps button:last-of-type { margin-left: auto; }
+}
+@media (width <= 480px) {
+  .vs .pair { grid-template-columns: 1fr; gap: calc(var(--step) / 2); }
+  .vs .sums { font-size: 15px; }
+}
+
+/* One less and one more, as in the ten sentences. */
+#comb .odds tbody :is(th, td) { padding: 0; line-height: 44px; }
+#comb .odds output { display: inline-block; min-width: 2.6em; text-align: center; }
+#comb .stage .odds button { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 21px; text-align: center; text-decoration: none; }
+#comb .stage .odds button::after { content: none; }
+@media (hover: hover) { #comb .stage .odds button:hover { color: var(--green); } }
+#comb .odds thead th:nth-child(2) { padding-right: 34px; }

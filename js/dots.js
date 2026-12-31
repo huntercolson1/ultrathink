@@ -133,6 +133,36 @@ const connect = (canvas, stride) => {
   };
 };
 
+// The two illustrated essays use only square cells and strokes. Keep their
+// drawings and gestures available when the browser disables WebGL.
+const drawOnPaper = (ctx, marks, count, ratio) => {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.lineCap = 'round';
+  let last = -1;
+  for (let i = 0; i < count * STRIDE; i += STRIDE) {
+    const r = Math.round(marks[i + 6] * 255);
+    const g = Math.round(marks[i + 7] * 255);
+    const b = Math.round(marks[i + 8] * 255);
+    const ink = (r << 16) + (g << 8) + b;
+    if (ink !== last) {
+      ctx.strokeStyle = ctx.fillStyle = `rgb(${r},${g},${b})`;
+      last = ink;
+    }
+    const x = marks[i], y = marks[i + 1], w = marks[i + 2], h = marks[i + 3];
+    const sin = Math.sin(marks[i + 4]) * ratio;
+    const cos = Math.cos(marks[i + 4]) * ratio;
+    ctx.setTransform(cos, sin, -sin, cos, x * ratio, y * ratio);
+    if (marks[i + 5]) {
+      ctx.lineWidth = h;
+      ctx.beginPath();
+      ctx.moveTo((h - w) / 2, 0);
+      ctx.lineTo((w - h) / 2, 0);
+      ctx.stroke();
+    } else ctx.fillRect(-w / 2, -h / 2, w, h);
+  }
+};
+
 // Colours live in the stylesheet as hex variables.
 const read = (element, name) => window.getComputedStyle(element).getPropertyValue(name).trim();
 const readColor = (element, name) => {
@@ -179,15 +209,20 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
   // with the hand, even if a new set of marks hasn't arrived yet.
   const render = ({ marks, count = marks.length / STRIDE, back = 0, reuse = false }) => {
     if (screen === undefined) screen = connect(canvas, scene.stride ?? STRIDE);
-    if (!screen) return;
-    const { gl } = screen;
+    const gl = screen?.gl;
+    if (!gl && !host.closest('.water, .descent')) return;
     const ratio = Math.min(window.devicePixelRatio, 2);
     const w = Math.round(width * ratio);
     const h = Math.round(height * ratio);
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
-      gl.viewport(0, 0, w, h);
+      gl?.viewport(0, 0, w, h);
+    }
+    if (!gl) {
+      const ctx = canvas.getContext('2d');
+      if (ctx) drawOnPaper(ctx, marks, count, ratio);
+      return;
     }
     gl.uniform2f(screen.size, width, height);
     gl.uniform1f(screen.ratio, ratio);
@@ -275,7 +310,7 @@ export const startDrawing = (host, makeScene, { intro, still }) => {
 
   let pointer = null;
   window.addEventListener('pointermove', (event) => {
-    if (!shown || discs.some(({ held }) => held)) {
+    if (!shown || (still && !event.buttons) || discs.some(({ held }) => held)) {
       pointer = null;
       return;
     }

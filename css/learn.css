@@ -1,0 +1,277 @@
+/* How a long essay's programs and figures are set. Only a page with
+   "figures: true" loads this. */
+
+/* A phone has no room for the one long line of the request the model writes, and
+   breaking it changes nothing: it is data, where Python's spaces have meaning.
+   What is left of a line goes on under where it began. */
+.prose .language-json .row {
+  display: block;
+}
+
+@media (width <= 600px) {
+  .prose .language-json .row {
+    padding-left: calc((var(--in) + 2) * 1ch);
+    text-indent: calc((var(--in) + 2) * -1ch);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Figures. A piece, a line of 1 or 4 pixels, and words. */
+.fig {
+  --green: var(--tint);
+  --pen: #cdee00;
+  --on-pen: #1c2100;
+
+  margin: 0;
+}
+
+.prose > .fig,
+.prose > .fig + * {
+  margin-top: calc(var(--step) * 2);
+}
+
+/* A new section stands as far from a figure as it does from a paragraph. */
+.prose > .fig + h2 {
+  margin-top: calc(var(--step) * 3);
+}
+
+.stage {
+  /* Or the browser holds on to a word in the drawing, and moves the page
+     whenever the word does. */
+  overflow-anchor: none;
+}
+
+/* Nothing can be drawn, so nothing is asked of anyone. What was in the essay
+   already stays. */
+@media (scripting: none) {
+  .fig:not(:has([data-held])),
+  .fig :is(.lead, .stage, figcaption) {
+    display: none;
+  }
+}
+
+/* What it is and what to do with it, before the figure itself. It is quieter
+   than the essay, so nobody takes it for the essay; what it names is not. */
+.fig .lead {
+  max-width: var(--measure);
+  margin: 0 0 var(--step);
+  color: var(--mute);
+  text-wrap: pretty;
+}
+
+.fig .lead :is(em, strong, code) {
+  color: var(--ink);
+}
+
+.fig figcaption {
+  /* More than a line away, or it reads as one of the drawing's own labels. */
+  margin-top: var(--step);
+  color: var(--mute);
+}
+
+/* These have room of their own at the bottom. */
+.fig:is([data-figure="money"], [data-figure="spread"]) figcaption {
+  margin-top: calc(var(--step) / 2);
+}
+
+/* Chrome does not look for touch-action on what is inside an svg, so the svg
+   itself says it: a finger moves things sideways, and up and down is the page's. */
+.stage :is(svg, canvas) {
+  touch-action: pan-y pinch-zoom;
+}
+
+.stage svg {
+  display: block;
+  overflow: visible;
+  user-select: none;
+  -webkit-user-select: none; /* stylelint-disable-line property-no-vendor-prefix -- Safari */
+}
+
+.stage text {
+  fill: var(--ink);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.stage text.mute {
+  fill: var(--mute);
+}
+
+.stage text.green {
+  fill: var(--green);
+}
+
+.stage .strong {
+  font-weight: 600;
+}
+
+.stage .middle {
+  text-anchor: middle;
+}
+
+.stage .end {
+  text-anchor: end;
+}
+
+.stage .math {
+  font-style: italic;
+}
+
+.stage path {
+  fill: none;
+}
+
+.stage .thin {
+  stroke: var(--rest);
+  stroke-width: 1;
+}
+
+.stage .curve {
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+.stage .thick {
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+
+.stage path.green {
+  stroke: var(--green);
+}
+
+.piece {
+  --color: var(--ink);
+}
+
+.piece.green {
+  --color: var(--green);
+}
+
+.piece .solid {
+  fill: var(--color);
+}
+
+.piece .ring {
+  fill: var(--paper);
+  stroke: var(--color);
+  stroke-width: 1;
+}
+
+.piece .zero {
+  fill: var(--rest);
+}
+
+/* What actually happened, marked as you would mark it in a book. */
+.stage .pen {
+  fill: var(--pen);
+}
+
+.stage text.on-pen {
+  fill: var(--on-pen);
+}
+
+.stage .reach {
+  fill: transparent;
+}
+
+.grip {
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.grip:active {
+  cursor: grabbing;
+}
+
+.piece .focus {
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 2;
+  opacity: 0;
+}
+
+.piece:focus-visible .focus {
+  opacity: 1;
+}
+
+.by-hand .piece .focus {
+  opacity: 0;
+}
+
+/* While something is held, whatever does not depend on it steps back. */
+.stage .is-held > * {
+  opacity: 0.32;
+}
+
+.stage .is-held > .is-live {
+  opacity: 1;
+}
+
+@media (width >= 1376px) {
+  /* With room on both sides, a few figures reach past the column. */
+  .fig[data-place="wide"] {
+    width: 1000px;
+    margin-inline: calc((var(--measure) - 1000px) / 2);
+  }
+
+  /* Its words stay in line with the column. */
+  .fig[data-place="wide"] :is(.lead, figcaption) {
+    width: var(--measure);
+    margin-inline: auto;
+  }
+}
+
+/* From one edge of the window to the other, wherever the column is. --column is
+   the site's own --start, worked out from the window so that it means the same
+   thing inside a figure. figures.js corrects --page for a scrollbar. */
+.prose {
+  --column:
+    max(
+      clamp(var(--edge), var(--page, 100vw) - var(--measure) - var(--edge), var(--words)),
+      (var(--page, 100vw) - var(--measure)) / 2
+    );
+}
+
+@media (width <= 760px), (width <= 1100px) and (orientation: portrait) {
+  .prose {
+    --column: var(--edge);
+  }
+}
+
+.fig[data-place="full"] {
+  width: var(--page, 100vw);
+  margin-left: calc(-1 * var(--column));
+}
+
+.fig[data-place="full"] :is(.lead, figcaption) {
+  box-sizing: border-box;
+  width: min(var(--measure), var(--page, 100vw) - 2 * var(--edge));
+  margin-inline: var(--column) 0;
+}
+
+/* What can be held says so. Once it has been, a thing that can be seen without
+   its outline has a fainter one. Where the ring is all there is, it stays. */
+.stage .hold {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 1;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+.stage .is-used .hold:not(.stays) {
+  opacity: 0.4;
+}
+
+/* Paper cannot be pressed or dragged, and the essay is whole without the
+   figures. What one of them holds of the essay's own words stays. */
+@media print {
+  .fig:not(:has(.held)),
+  .fig > :is(.stage, .lead, figcaption) {
+    display: none;
+  }
+}

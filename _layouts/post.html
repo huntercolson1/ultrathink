@@ -3,7 +3,7 @@ layout: default
 ---
 <article class="post {{ page.drawing }}">
   <header class="poster">
-    <div class="drawing" data-drawing="{{ page.drawing }}">
+    <div class="drawing" data-drawing="{{ page.drawing }}"{% if page.picture %} role="img" aria-label="{{ page.picture | escape }}"{% endif %}>
       <canvas aria-hidden="true"></canvas>
       {% if page.drawing == "descent" %}<i class="disc" data-disc></i>{% endif %}
     </div>
@@ -11,6 +11,10 @@ layout: default
       <p class="name"><a href="{{ '/' | relative_url }}">Hunter Colson</a></p>
       <h1 class="title">{{ page.title }}</h1>
       <p>{{ page.subtitle | default: page.description }}</p>
+      {% if page.series %}
+      {% assign series_data = site.data.series[page.series] %}
+      <p class="series-tag">{{ series_data.title }} · Part {{ page.part }} of {{ series_data.parts.size }}</p>
+      {% endif %}
       <p><time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%B %Y" }}</time></p>
     </div>
   </header>
@@ -19,7 +23,45 @@ layout: default
     {{ content }}
   </div>
   <div class="mark" role="img" aria-label="Signed HC"></div>
+  {% if page.series %}
+  {% assign series_data = site.data.series[page.series] %}
+  <nav class="series" aria-label="{{ series_data.title | escape }} series">
+    <h2>{{ series_data.title }}</h2>
+    <ol>
+      {% for item in series_data.parts %}
+      <li{% if item.part == page.part %} class="is-here" aria-current="page"{% endif %}>
+        {% if item.part == page.part %}
+          <span>{{ item.title }}</span>
+        {% elsif item.url %}
+          <a href="{{ item.url | relative_url }}">{{ item.title }}</a>
+        {% else %}
+          <span class="is-soon">{{ item.title }}</span>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </nav>
+  {% endif %}
 </article>
+{% if page.note %}
+{% comment %} Outside the article, whose cover opens and closes with the page. {% endcomment %}
+<section class="poster again {{ page.drawing }}" aria-labelledby="again">
+  <div class="drawing" data-again="{{ page.drawing }}">
+    <canvas aria-hidden="true"></canvas>
+    {% if page.drawing == "descent" %}<i class="disc" data-disc></i>{% endif %}
+  </div>
+  <div class="words" data-quiet>
+    <h2 class="title" id="again">About the cover</h2>
+    <p>{{ page.note }}</p>
+  </div>
+</section>
+{% endif %}
+{% if page.part1_visuals %}
+{% assign asset_version = site.time | date: "%s" %}
+<script type="module" src="{{ '/js/learn/boot.js' | relative_url }}?v={{ asset_version }}"></script>
+<script>document.documentElement.style.setProperty('--page',document.documentElement.clientWidth+'px');addEventListener('resize',function(){document.documentElement.style.setProperty('--page',document.documentElement.clientWidth+'px')});</script>
+{% assign part1_scripts = "core,models,packing,essay-text,jobs,fig1,fig2,fig3,fig4,fig5,fig6,fig7" | split: "," %}{% for script in part1_scripts %}<script src="{{ '/js/learn/part1/' | append: script | append: '.js' | relative_url }}?v={{ asset_version }}"></script>
+{% endfor %}{% endif %}
 
 {% assign others = site.posts | concat: site.tutorials | sort: "date" | reverse %}
 <section class="more" aria-label="More writing">

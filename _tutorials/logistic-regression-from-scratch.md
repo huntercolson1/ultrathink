@@ -4,6 +4,7 @@ date: 2026-02-19
 author: Hunter Colson
 drawing: descent
 picture: A yellow sun at the bottom of a red hill made of spreadsheet cells, with every step of its way down still showing.
+note: I got the idea for the cover from multiple-exposure photographs of the setting sun. To get the shape of the hills, I held both weights still and plotted the average loss on our 150 samples as I varied the bias. If you pick the sun up and let it go, you can see where each step of gradient descent takes it.
 subtitle: Train a model in Excel, then follow the calculations that make it learn.
 description: A hands-on guide to logistic regression using an Excel workbook, from the first weight update to probabilities, gradients, and the limits of training accuracy.
 tags:

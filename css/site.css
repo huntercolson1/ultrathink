@@ -65,6 +65,15 @@
   --tint: #c23c00;
 }
 
+.learn {
+  --ground: #cdee00;
+  --on: #1c2100;
+  --dot: #1c2100;
+  --disc: #faf6ec;
+  --mark: dot;
+  --tint: #5d6b00;
+}
+
 @media (prefers-color-scheme: dark) {
   .water {
     --tint: #7f8cff;
@@ -76,6 +85,10 @@
 
   .compass {
     --tint: #ff4f00;
+  }
+
+  .learn {
+    --tint: #cdee00;
   }
 }
 
@@ -252,6 +265,22 @@ main:focus {
 
 .poster .words {
   align-self: start;
+}
+
+.poster .name a:focus-visible {
+  outline-color: currentcolor;
+}
+
+/* The cover comes back after the essay, with what it was about. */
+.again {
+  min-height: max(66svh, 560px);
+  margin-top: calc(var(--step) * 4);
+}
+
+@media (scripting: none) {
+  .again {
+    display: none;
+  }
 }
 
 .poster.is-whole {
@@ -506,11 +535,84 @@ td {
   padding: 0 var(--edge);
 }
 
+.sections {
+  display: none;
+}
+
+/* The line at the top is only looked at where nothing can point at it: a thumb
+   on it means what is under it, not another part of the essay. */
+@media screen and (hover: none) {
+  /* On touchscreens show the very same headings, with room to tap each one. */
+  .sections {
+    display: block;
+    width: min(var(--measure), 100% - 2 * var(--edge));
+    margin: var(--step) 0 0 var(--start);
+  }
+
+  @media (width <= 760px), (width <= 1100px) and (orientation: portrait) {
+    .sections {
+      margin-left: var(--edge);
+    }
+  }
+
+  .sections summary {
+    width: fit-content;
+    cursor: pointer;
+    color: var(--mute);
+  }
+
+  .sections a {
+    display: block;
+    text-decoration: none;
+  }
+
+  .sections :is(summary, a) {
+    padding-block: 9px;
+  }
+
+  .sections + .prose {
+    margin-top: var(--step);
+  }
+
+  .post .line a {
+    pointer-events: none;
+  }
+}
+
 /* Reading */
 .prose,
+.series,
 .more {
   width: min(var(--measure), 100% - 2 * var(--edge));
   margin: calc(var(--step) * 2) 0 0 var(--start);
+}
+
+.series {
+  margin-top: calc(var(--step) * 3);
+}
+
+.series ol {
+  margin-top: calc(var(--step) / 2);
+  padding-left: 1.4em;
+  font-variant-numeric: tabular-nums;
+}
+
+.series li + li {
+  margin-top: calc(var(--step) / 4);
+}
+
+.series li::marker,
+.series .is-soon {
+  color: var(--mute);
+}
+
+.series .is-here span {
+  font-weight: 600;
+}
+
+.series .is-here::marker {
+  color: var(--tint);
+  font-weight: 600;
 }
 
 .prose > * + * {
@@ -552,6 +654,12 @@ td {
   color: var(--mute);
 }
 
+/* Hanging punctuation in Safari can add a scrollbar to a short line of
+   code or a table whose last heading ends with a parenthesis. */
+.prose :is(pre, table) {
+  hanging-punctuation: none;
+}
+
 .prose pre,
 .prose table {
   display: block;
@@ -570,15 +678,17 @@ td {
 
 .prose th,
 .prose td {
-  padding: 0 32px calc(var(--step) / 2) 0;
+  padding: 0 var(--step) calc(var(--step) / 2) 0;
   text-align: left;
   vertical-align: top;
 }
 
+/* A heading takes as many lines as it needs, and stands on its column. */
 .prose th {
   color: var(--mute);
   font-weight: 400;
-  white-space: nowrap;
+  text-wrap: balance;
+  vertical-align: bottom;
 }
 
 .prose :is(th, td):last-child {
@@ -589,7 +699,67 @@ td {
   padding-bottom: 0;
 }
 
+@media (width <= 760px) {
+  .prose :is(th, td):not(:last-child) {
+    padding-right: 14px;
+  }
+}
+
+/* A list of numbers stays on one line wherever there is room for one. */
+@media (361px <= width) {
+  .prose td code {
+    white-space: nowrap;
+  }
+}
+
+/* The smallest phones. */
+@media (width <= 380px) {
+  .prose table {
+    font-size: 15px;
+  }
+
+  .prose :is(th, td):not(:last-child) {
+    padding-right: 10px;
+  }
+}
+
+@media (width <= 340px) {
+  .prose :is(table, pre) {
+    font-size: 14px;
+  }
+
+  .prose :is(th, td):not(:last-child) {
+    padding-right: 6px;
+  }
+}
+
+/* A table with more in it than a phone is wide. */
+@media (width <= 480px) {
+  .prose table.snug {
+    font-size: 14px;
+  }
+
+  .prose table.snug :is(th, td):not(:last-child) {
+    padding-right: 7px;
+  }
+
+  .prose table.snug code {
+    font-size: 0.9em;
+  }
+}
+
+@media (width <= 350px) {
+  .prose table.snug {
+    font-size: 13px;
+  }
+
+  .prose table.snug :is(th, td):not(:last-child) {
+    padding-right: 4px;
+  }
+}
+
 .prose mjx-container[display="true"] {
+  margin-block: var(--step) !important;
   overflow: auto hidden;
   padding-block: 2px;
   text-align: left !important;
@@ -647,6 +817,7 @@ td {
   }
 
   .prose,
+  .series,
   .mark,
   .more {
     margin-left: var(--edge);
@@ -668,5 +839,27 @@ td {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+}
+
+/* The covers are drawn to fit a screen. On paper it is only the writing. */
+@media print {
+  .skip,
+  .post .line,
+  .post .drawing,
+  .again,
+  .series,
+  .more {
+    display: none;
+  }
+
+  .post .poster {
+    min-height: 0;
+    background: none;
+    color: var(--ink);
+  }
+
+  .mark {
+    break-inside: avoid;
   }
 }

@@ -1,0 +1,18 @@
+language-models:
+  title: "How Do Language Models Learn?"
+  parts:
+    - part: 1
+      title: "How Language Models Turn Words Into Probabilities"
+      url: "/blog/from-words-to-probabilities/"
+    - part: 2
+      title: "What Happens Inside a Transformer?"
+    - part: 3
+      title: "How Good Was the Prediction?"
+    - part: 4
+      title: "How Does the Model Learn?"
+    - part: 5
+      title: "What Has the Model Learned?"
+    - part: 6
+      title: "From a Language Model to an Assistant"
+    - part: 7
+      title: "Reasoning and Running Code"

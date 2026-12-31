@@ -4,6 +4,7 @@
 {%- endcomment -%}
 {%- assign parts = include.body | split: '<h2' -%}
 {%- assign from = 0 -%}
+{%- assign sections = '' -%}
 <nav class="line" data-line aria-label="Sections of {{ include.post.title | escape }}">
 {%- for part in parts -%}
   {%- if forloop.first -%}
@@ -16,6 +17,16 @@
   {%- endif -%}
   {%- assign words = text | strip_html | number_of_words | at_least: 1 -%}
   <a href="{{ include.post.url | relative_url }}#{{ id }}" data-id="{{ id }}" data-words="{{ words }}" style="--from:{{ from }};--words:{{ words }}"><span>{{ label }}</span></a>
+  {%- unless forloop.first -%}
+    {%- capture sections -%}{{ sections }}<a href="#{{ id }}">{{ label }}</a>{%- endcapture -%}
+  {%- endunless -%}
   {%- assign from = from | plus: words -%}
 {%- endfor -%}
 </nav>
+
+{% if sections != '' %}
+<details class="sections">
+  <summary>Sections</summary>
+  {{ sections }}
+</details>
+{% endif %}
