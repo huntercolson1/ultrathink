@@ -1,4 +1,4 @@
-import { advance } from './flow.js?v=6';
+import { advance } from './flow.js?v=7';
 
 const discs = [];
 let scene;
@@ -9,10 +9,10 @@ globalThis.onmessage = async ({ data }) => {
   try {
     if (!scene) {
       const makeScene = globalThis.name === 'river'
-        ? (await import('./river.js?v=6')).makeRiver
+        ? (await import('./river.js?v=7')).makeRiver
         : (await import('./water.js')).makeWater;
       discs.push(...data.discs.map(() => ({})));
-      scene = makeScene({ discs, still: data.still, budget: 64 });
+      scene = makeScene({ discs, still: data.still, budget: globalThis.name === 'river' ? 2000 : 64 });
     }
     if (data.marks) scene.marks = data.marks;
     discs.forEach((disc, i) => Object.assign(disc, data.discs[i]));

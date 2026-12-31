@@ -3,13 +3,13 @@ import { startDrawing } from './dots.js?v=5';
 // Only load the code for the drawing on this page.
 const DRAWINGS = {
   river: async () => {
-    const [{ makeRiver, placeStones, RIVER_STRIDE, makeInlet }, { background }] = await Promise.all([
-      import('./river.js?v=6'), import('./flow.js?v=6')
+    const [{ makeRiver, placeStones, RIVER_STRIDE }, { background }] = await Promise.all([
+      import('./river.js?v=7'), import('./flow.js?v=7')
     ]);
-    return background(makeRiver, placeStones, RIVER_STRIDE, makeInlet);
+    return background(makeRiver, placeStones, RIVER_STRIDE);
   },
   water: async () => {
-    const [{ makeWater }, { background }] = await Promise.all([import('./water.js'), import('./flow.js?v=6')]);
+    const [{ makeWater }, { background }] = await Promise.all([import('./water.js'), import('./flow.js?v=7')]);
     return background(makeWater);
   },
   descent: () => import('./descent.js').then((module) => module.makeDescent),

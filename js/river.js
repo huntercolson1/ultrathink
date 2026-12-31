@@ -25,9 +25,8 @@ const DRIFT = 8;
 // The water's speed is worked out at points at most this far apart, and read
 // off between them.
 const MESH = 24;
-// Around stones at least this big the eddies are wide enough for the river's
-// past to be worked out in strides of two steps.
-const BROAD = 90;
+// Macro-step size used while warming up the river's past before the first frame.
+const WARM_SUB = 4;
 
 // x, y as shares of the free space, r as a share of its smaller side.
 const WIDE = [[0.27, 0.36, 0.125], [0.42, 0.79, 0.07], [0.62, 0.14, 0.04], [0.1, 0.72, 0.035], [0.72, 0.62, 0.035], [0.08, 0.12, 0.03]];
@@ -177,9 +176,9 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
   let plain = 0;
   let next = 0;
   let first = 0;
-  let broad = false;
   let bleed = 0;
   let lines = 0;
+  let minSkipX = -Infinity;
   let spot = new Float32Array();
   let was = new Float32Array();
   let dye = new Float32Array();
@@ -232,11 +231,16 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
   // The whole river's speed, once a tick. Two numbers for every point.
   const mesh = { x: -36, y: 0, gap: MESH, across: 0, down: 0, flow: new Float32Array() };
   const chart = () => {
-    // While the river fills, there is nothing to carry beyond its first dots.
-    const reach = filling > 0 ? Math.min(mesh.across, Math.ceil((clock * STEP * 2 + 200) / mesh.gap)) : mesh.across;
     for (let row = 0; row < mesh.down; row += 1) {
-      for (let column = 0, at = row * mesh.across * 2; column < reach; column += 1, at += 2) {
-        flowAt(mesh.x + column * mesh.gap, mesh.y + row * mesh.gap, -1);
+      const my = mesh.y + row * mesh.gap;
+      for (let column = 0, at = row * mesh.across * 2; column < mesh.across; column += 1, at += 2) {
+        const mx = mesh.x + column * mesh.gap;
+        if (mx < minSkipX) {
+          mesh.flow[at] = 1;
+          mesh.flow[at + 1] = 0;
+          continue;
+        }
+        flowAt(mx, my, -1);
         mesh.flow[at] = flow[0];
         mesh.flow[at + 1] = flow[1];
       }
@@ -258,72 +262,105 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
     });
   });
 
-  const tick = () => {
+  const advanceEddies = (sub) => {
+    for (let q = 0; q < sub; q += 1) {
+      shed();
+      survey();
+      // All velocities read the same snapshot in whirl.
+      eddies.forEach((eddy, i) => {
+        flowAt(eddy.x, eddy.y, i * 4);
+        eddy.x += Math.min(Math.max(flow[0], 0.35), 1.3) * STEP * 0.86;
+        eddy.y += Math.min(Math.max(flow[1], -0.6), 0.6) * STEP;
+        eddy.age += 1;
+        eddy.spin += (eddy.full - eddy.spin) * 0.09;
+        eddy.core *= 1.004;
+      });
+      eddies = eddies.filter(({ x }) => x < page.width + 260);
+    }
+  };
+
+  const tick = (sub = 1) => {
     // Only the last step of the fill can appear on screen.
     if (filling <= 1) {
       previous.set(spot);
       headed.set(heading);
     }
-    shed();
-    survey();
-    // All velocities read the same snapshot in whirl.
-    eddies.forEach((eddy, i) => {
-      flowAt(eddy.x, eddy.y, i * 4);
-      eddy.x += Math.min(Math.max(flow[0], 0.35), 1.3) * STEP * 0.86;
-      eddy.y += Math.min(Math.max(flow[1], -0.6), 0.6) * STEP;
-      eddy.age += 1;
-      eddy.spin += (eddy.full - eddy.spin) * 0.09;
-      eddy.core *= 1.004;
-    });
-    eddies = eddies.filter(({ x }) => x < page.width + 260);
+    advanceEddies(sub);
     survey();
     chart();
 
-    clock += 1;
+    clock += sub;
     const end = page.width + 60;
-    const left = page.narrow ? -Infinity : page.right - 60;
-    const top = page.narrow ? page.bottom - 60 : -60;
-    const foot = page.height + 60;
-    const hurried = broad && filling > 0;
     // Nobody sees which way a mark faced in the past.
     const facing = filling <= 2;
     const { flow: f, across, down, gap, x: meshX, y: meshY } = mesh;
-    let turn = first;
+    const invGap = 1 / gap;
+    const stepStride = STEP * sub;
+    const dyeDecay = sub === 1 ? 0.9988 : 0.9988 ** sub;
+    const nearMul = sub > 1 ? 2.25 : 1.69;
     // Both pools fill in order. Skip their unused tails during startup.
     for (let i = first, k = i * 2; i < count; i += 1, k += 2) {
-      if (spot[k] < -900) {
+      const x0 = spot[k];
+      if (x0 < -900) {
         if (i >= plain) break;
         i = plain - 1;
         k = i * 2;
         continue;
       }
-      // The past is worked out half the rows at a time. Its last tick moves the
-      // dots in sight a single step, which leaves them all level.
-      if (i === turn && i < plain) {
-        turn += lines;
-        if (hurried && (i / lines + clock) % 2 === 0) {
-          i = turn - 1;
-          k = i * 2;
-          continue;
-        }
-      }
-      const x0 = spot[k];
-      const y0 = spot[k + 1];
       if (x0 > end) continue;
-      // Out of sight, dots move every other tick and twice as far. Which ticks
-      // depends on when a dot was born, so all are level when they come into view.
-      const hidden = i < plain && ((hurried && filling > 1) || x0 < left || y0 < top || y0 > foot);
-      if (hidden && !hurried && (Math.floor(i / lines) + clock) % 2 === 0) continue;
-      const stride = hidden ? STEP * 2 : STEP;
+      if (x0 < minSkipX) {
+        spot[k] = x0 + stepStride;
+        continue;
+      }
+      const y0 = spot[k + 1];
+      const stride = stepStride;
       // Against a stone the water turns too sharply to be read off.
       let near = -1;
       for (let s = 0; s < stones.length; s += 1) {
         const dx = x0 - solid[s * 4];
         const dy = y0 - solid[s * 4 + 1];
-        if (dx * dx + dy * dy < solid[s * 4 + 2] * 1.69) near = s;
+        if (dx * dx + dy * dy < solid[s * 4 + 2] * nearMul) near = s;
       }
-      const over = (x0 - meshX) / gap;
-      const up = (y0 - meshY) / gap;
+      if (near >= 0 && sub > 1) {
+        let x = x0;
+        let y = y0;
+        for (let q = 0; q < sub; q += 1) {
+          flowAt(x, y, -1);
+          const [fu, fv] = flow;
+          const u = was[k] === 0 ? fu : was[k];
+          const v = was[k] === 0 ? fv : was[k + 1];
+          was[k] = fu;
+          was[k + 1] = fv;
+          x += (1.5 * fu - 0.5 * u) * STEP;
+          y += (1.5 * fv - 0.5 * v) * STEP;
+          for (let s = 0; s < stones.length; s += 1) {
+            const dx = x - solid[s * 4];
+            const dy = y - solid[s * 4 + 1];
+            const square = dx * dx + dy * dy;
+            if (square > solid[s * 4 + 2] * 1.69) continue;
+            const { r } = stones[s];
+            const away = Math.sqrt(square) || 1;
+            if (away < r) {
+              x = solid[s * 4] + (dx / away) * r;
+              y = solid[s * 4 + 1] + (dy / away) * r;
+              was[k] = 0;
+            }
+            if (s < discs.length) {
+              const wet = ease(r * 1.3, r * 1.04, away);
+              if (wet > dye[i] || owner[i] !== s) {
+                dye[i] = Math.max(wet, owner[i] === s ? dye[i] : 0);
+                owner[i] = s;
+              }
+            }
+          }
+        }
+        spot[k] = x;
+        spot[k + 1] = y;
+        if (owner[i] >= 0) dye[i] *= dyeDecay;
+        continue;
+      }
+      const over = (x0 - meshX) * invGap;
+      const up = (y0 - meshY) * invGap;
       const column = Math.floor(over);
       const row = Math.floor(up);
       let fu;
@@ -378,50 +415,56 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
       }
       spot[k] = x;
       spot[k + 1] = y;
-      if (owner[i] >= 0) dye[i] *= 0.9988;
+      if (owner[i] >= 0) dye[i] *= dyeDecay;
     }
-    // One new dot on every line; the oldest dots are the ones replaced.
-    // Of those that would have left again before the page is seen, only the ones
-    // the stones can hold back are worth following.
-    const early = hurried && filling * STEP > page.width * 1.08;
-    for (let line = 0; line < lines; line += 1) {
-      const y = (line + 0.5) * LINE - page.height * 0.15 - 60;
-      const passes = early && stones.every(({ disc, r }) => Math.abs(disc.y - y) > r * 2);
-      spot[next * 2] = passes ? end + 1 : -20;
-      spot[next * 2 + 1] = y;
-      previous[next * 2] = spot[next * 2];
-      previous[next * 2 + 1] = spot[next * 2 + 1];
-      was[next * 2] = 0;
-      dye[next] = 0;
-      owner[next] = -1;
-      next = (next + 1) % plain;
-    }
-    if (next === 0) first = 0;
-    // Colour leaves from the back half of each stone.
-    stones.forEach((stone, s) => {
-      if (s >= discs.length) return;
-      const { r } = stone;
-      const drops = (r / 11) * (1 + stone.pour * 2);
-      stone.pour *= 0.98;
-      for (let i = Math.random(); i < drops; i += 1) {
-        const at = plain + bleed;
-        const around = (Math.random() * 2 - 1) * 1.9;
-        const out = r * (1 + Math.random() * 0.05);
-        spot[at * 2] = stones[s].disc.x + Math.cos(around) * out;
-        spot[at * 2 + 1] = stones[s].disc.y + Math.sin(around) * out;
-        // It slides out from under the stone, already facing downstream.
-        const under = r - GAP - 5;
-        previous[at * 2] = stones[s].disc.x + Math.cos(around) * under;
-        previous[at * 2 + 1] = stones[s].disc.y + Math.sin(around) * under;
-        flowAt(spot[at * 2], spot[at * 2 + 1], -1);
-        heading[at] = Math.atan2(flow[1], flow[0]);
-        headed[at] = heading[at];
-        was[at * 2] = 0;
-        dye[at] = 1;
-        owner[at] = s;
-        bleed = (bleed + 1) % (count - plain);
+    // New dots on every line (staggered across sub steps during warmup).
+    for (let q = sub - 1; q >= 0; q -= 1) {
+      const xIn = -20 + q * STEP;
+      for (let line = 0; line < lines; line += 1) {
+        const y = (line + 0.5) * LINE - page.height * 0.15 - 60;
+        spot[next * 2] = xIn;
+        spot[next * 2 + 1] = y;
+        previous[next * 2] = xIn;
+        previous[next * 2 + 1] = y;
+        was[next * 2] = 0;
+        dye[next] = 0;
+        owner[next] = -1;
+        next = (next + 1) % plain;
       }
-    });
+      if (next === 0) first = 0;
+      // Colour leaves from the back half of each stone.
+      stones.forEach((stone, s) => {
+        if (s >= discs.length) return;
+        const { r } = stone;
+        const drops = (r / 11) * (1 + stone.pour * 2);
+        if (q === 0) stone.pour *= 0.98;
+        for (let i = Math.random(); i < drops; i += 1) {
+          const at = plain + bleed;
+          const around = (Math.random() * 2 - 1) * 1.9;
+          const out = r * (1 + Math.random() * 0.05);
+          let sx = stones[s].disc.x + Math.cos(around) * out;
+          let sy = stones[s].disc.y + Math.sin(around) * out;
+          if (q > 0) {
+            flowAt(sx, sy, -1);
+            sx += flow[0] * STEP * q;
+            sy += flow[1] * STEP * q;
+          }
+          spot[at * 2] = sx;
+          spot[at * 2 + 1] = sy;
+          // It slides out from under the stone, already facing downstream.
+          const under = r - GAP - 5;
+          previous[at * 2] = stones[s].disc.x + Math.cos(around) * under;
+          previous[at * 2 + 1] = stones[s].disc.y + Math.sin(around) * under;
+          flowAt(sx, sy, -1);
+          heading[at] = Math.atan2(flow[1], flow[0]);
+          headed[at] = heading[at];
+          was[at * 2] = 0;
+          dye[at] = 1;
+          owner[at] = s;
+          bleed = (bleed + 1) % (count - plain);
+        }
+      });
+    }
   };
 
   // Only dots that can be seen are handed over to be painted.
@@ -475,15 +518,13 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
   };
 
   scene.layout = (now) => {
-    const fresh = !page;
     const same = page && page.width === now.width && page.height === now.height;
     page = now;
     if (same) return;
-    arrival = !still && (fresh || (filling > 0 && arrival < 1)) ? 0 : 1;
+    arrival = 1;
     const { width, height } = page;
     placeStones(discs, page);
     stones = discs.map((disc, i) => ({ disc, r: disc.r + GAP, wait: i * 60, side: i % 2 ? 1 : -1, pour: 0 }));
-    broad = stones.every(({ r }) => r > BROAD);
     lines = Math.ceil((height * 1.3 + 120) / LINE);
     // Even, so that a line of dots keeps its turn when it is used again.
     const steps = Math.ceil((width * 0.7) / STEP) * 2;
@@ -495,7 +536,7 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
     heading = new Float32Array(count);
     headed = new Float32Array(count);
     progress = 1;
-    pace = 0;
+    pace = still ? 0 : DRIFT;
     flush = 0;
     finger = null;
     was = new Float32Array(count * 2);
@@ -503,18 +544,32 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
     owner = new Int8Array(count).fill(-1);
     scene.marks = new Float32Array(count * RIVER_STRIDE);
     mesh.y = -height * 0.15 - 72;
-    // Fine enough for the smallest eddy.
-    mesh.gap = Math.min(MESH, ...stones.map(({ r }) => Math.max(r * CORE * 0.6, 8)));
+    // Dots near a stone sample flowAt directly, so the global grid stays at MESH.
+    mesh.gap = MESH;
     mesh.across = Math.ceil((width + 120) / mesh.gap) + 1;
     mesh.down = Math.ceil((height * 1.3 + 144) / mesh.gap) + 1;
     mesh.flow = new Float32Array(mesh.across * mesh.down * 2);
+    minSkipX = page.narrow ? -Infinity : Math.min(page.right - 20, ...stones.map(({ disc, r }) => disc.x - r * 4));
     scene.count = 0;
     eddies = [];
     next = 0;
     bleed = 0;
-    filling = Math.round(steps * 1.1);
-    // The first rows will be replaced before a single one can be seen.
-    first = (filling - steps) * lines;
+    // Pre-seed the eddies across the entire river before advecting particles.
+    advanceEddies(Math.ceil((width * 1.1) / STEP));
+    const minStoneX = Math.min(...stones.map(({ disc, r }) => disc.x - r));
+    const maxSafeCols = Math.max(0, Math.floor((minStoneX - 4) / STEP));
+    const minWarm = Math.max(Math.round(steps * 0.55), Math.ceil(((width - minStoneX) / STEP) * 1.15));
+    const preCols = Math.max(0, Math.min(steps - minWarm, maxSafeCols, Math.ceil((width + 240 - minWarm * STEP) / STEP)));
+    filling = Math.min(Math.round(steps * 1.1), Math.max(minWarm, Math.ceil((width + 240 - preCols * STEP) / STEP)));
+    for (let c = preCols - 1; c >= 0; c -= 1) {
+      const x = -20 + c * STEP;
+      for (let line = 0; line < lines; line += 1) {
+        spot[next * 2] = x;
+        spot[next * 2 + 1] = (line + 0.5) * LINE - height * 0.15 - 60;
+        next = (next + 1) % plain;
+      }
+    }
+    first = preCols > 0 ? 0 : Math.max(0, (filling - steps) * lines);
   };
 
   scene.begin = () => { rush = !still; };
@@ -538,18 +593,15 @@ export const makeRiver = ({ discs, still, budget = 5 }) => {
       scene.back = 0;
       const enough = performance.now() + budget;
       do {
-        tick();
-        filling -= 1;
+        const sub = filling > 2 ? Math.min(WARM_SUB, filling - 2) : 1;
+        tick(sub);
+        filling -= sub;
       } while (filling > 0 && performance.now() < enough);
-      // Never show the solver catching up. Those uneven batches can move
-      // hundreds of pixels per frame, or finish in a single frame on a phone.
+      // Never show the solver catching up.
       scene.same = filling > 0;
       if (scene.same) return true;
-      if (arrival < 1 && rush) pace = Math.max(pace, 60);
-      if (arrival === 1) {
-        draw();
-        return true;
-      }
+      draw();
+      return true;
     }
     // After a stone is moved, run on until the gap it left has washed away.
     if (discs.some(isMoving)) flush = 1.8;
